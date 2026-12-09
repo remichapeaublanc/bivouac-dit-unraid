@@ -21,8 +21,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - bivouac-donnees:/data
-      - ./rushes:/media
-    command: ["chown", "65532:65532", "/data", "/media"]
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media   (à écrire aussi dans « bivouac-dit »)
+    command: ["sh", "-c", "chown 65532:65532 /data && if [ -d /media ]; then chown 65532:65532 /media; fi"]
     restart: "no"
 
   bivouac-dit:
@@ -50,10 +50,9 @@ services:
       # Synology (disques USB) : - /volumeUSB1/usbshare:/prete/disks:rslave   (si « rslave » est refusé, le retirer)
       # Linux / Pi :             - /media:/prete/disks:rslave
       # Partages réseau montés : - /mnt/partages:/prete/remotes:rslave
-      # Dossier des rushes : « rushes », créé à côté de ce fichier (Synology : docker/bivouac-dit/rushes).
-      # Le logiciel le propose sous le nom « /media ». Pour un autre dossier, changer « ./rushes » ici et
-      # dans « preparation » (par exemple /volume2/rushes).
-      - ./rushes:/media
+      # Dossier des rushes : AUCUN par défaut. Choisissez un gros disque (pas le disque du système) : retirez le #
+      # et écrivez son chemin avant « :/media », ici et dans « preparation ». Le logiciel le propose sous « /media ».
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media   (à écrire aussi dans « preparation »)
 
 volumes:
   bivouac-donnees:
