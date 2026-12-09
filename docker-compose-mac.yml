@@ -19,10 +19,10 @@ services:
     cap_add: [CHOWN]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - bivouac-donnees:/data
+      - bivouac-appdata:/appdata
       # Dossier des rushes (à écrire aussi dans « bivouac-dit ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media
-    command: ["sh", "-c", "chown 65532:65532 /data && if [ -d /media ]; then chown 65532:65532 /media; fi"]
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
+    command: ["sh", "-c", "chown 65532:65532 /appdata && if [ -d /main ]; then chown 65532:65532 /main; fi"]
     restart: "no"
 
   bivouac-dit:
@@ -47,14 +47,14 @@ services:
         max-size: 10m
         max-file: "3"
     volumes:
-      - bivouac-donnees:/data
+      - bivouac-appdata:/appdata
       # Disques branchés : décommenter et adapter.
-      # Mac : la propagation « rslave » n'existe pas ; un disque se prête avec - /Volumes/MonDisque:/prete/disks
+      # Mac : la propagation « rslave » n'existe pas ; un disque se prête avec - /Volumes/MonDisque:/disks
       # (il faut alors le brancher avant le démarrage).
       # Dossier des rushes : AUCUN par défaut. Choisissez un gros disque (pas le disque du système) : retirez le #
-      # et écrivez son chemin avant « :/media », ici et dans « preparation ». Le logiciel le propose sous « /media ».
+      # et écrivez son chemin avant « :/main », ici et dans « preparation ». Le logiciel le propose sous « /main ».
       # Dossier des rushes (à écrire aussi dans « preparation ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
 
 volumes:
-  bivouac-donnees:
+  bivouac-appdata:

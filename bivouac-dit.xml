@@ -13,10 +13,10 @@
   <WebUI>http://[IP]:[PORT:47100]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.png</Icon>
-  <ExtraParams>--user 99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges --stop-timeout=40 --restart=unless-stopped --log-driver=json-file --log-opt max-size=10m --log-opt max-file=3 --pids-limit=-1 -v /mnt/disks:/prete/disks:rslave -v /mnt/remotes:/prete/remotes:rslave</ExtraParams>
+  <ExtraParams>--user 99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges --stop-timeout=40 --restart=unless-stopped --log-driver=json-file --log-opt max-size=10m --log-opt max-file=3 --pids-limit=-1 -v /mnt/disks:/disks:rslave -v /mnt/remotes:/shares:rslave</ExtraParams>
   <Config Name="Page web / Web page" Target="47100" Default="47100" Mode="tcp" Description="Porte de la page web (réseau host : rien à publier)." Type="Port" Display="always" Required="true" Mask="false">47100</Config>
   <Config Name="Postes / Stations" Target="47200" Default="47200" Mode="tcp" Description="Porte des postes (réseau local seulement)." Type="Port" Display="always" Required="false" Mask="false">47200</Config>
   <Config Name="Envoi en clair / Plain" Target="47201" Default="47201" Mode="tcp" Description="Porte de l'envoi sans chiffrement (réseau local seulement)." Type="Port" Display="always" Required="false" Mask="false">47201</Config>
-  <Config Name="Données / Data" Target="/data" Default="/mnt/user/appdata/bivouac-dit" Mode="rw" Description="Base, réglages, certificat des postes." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/bivouac-dit</Config>
-  <Config Name="Rushes" Target="/media" Default="" Mode="rw" Description="Dossier où ranger les rushes (facultatif : vide, on le choisit plus tard dans le logiciel)." Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Données / Data" Target="/appdata" Default="/mnt/user/appdata/bivouac-dit" Mode="rw" Description="Base, réglages, certificat des postes." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/bivouac-dit</Config>
+  <Config Name="Rushes" Target="/main" Default="" Mode="rw" Description="Dossier du stockage principal des rushes (un gros disque, jamais le disque du système)." Type="Path" Display="always" Required="false" Mask="false"></Config>
 </Container>
