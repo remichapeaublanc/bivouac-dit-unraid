@@ -20,7 +20,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - bivouac-donnees:/data
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media   (à écrire aussi dans « bivouac-dit »)
+      # Dossier des rushes (à écrire aussi dans « bivouac-dit ») :
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media
     command: ["sh", "-c", "chown 65532:65532 /data && if [ -d /media ]; then chown 65532:65532 /media; fi"]
     restart: "no"
 
@@ -52,7 +53,8 @@ services:
       # (il faut alors le brancher avant le démarrage).
       # Dossier des rushes : AUCUN par défaut. Choisissez un gros disque (pas le disque du système) : retirez le #
       # et écrivez son chemin avant « :/media », ici et dans « preparation ». Le logiciel le propose sous « /media ».
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media   (à écrire aussi dans « preparation »)
+      # Dossier des rushes (à écrire aussi dans « preparation ») :
+      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/media
 
 volumes:
   bivouac-donnees:
