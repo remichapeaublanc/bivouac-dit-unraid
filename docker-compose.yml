@@ -23,11 +23,27 @@ services:
     command: ["version"]
     restart: "no"
 
+  # Prépare le dossier des rushes (voir la ligne « /media » plus bas) : il est créé s'il manque et donné au
+  # serveur (65532). Image minuscule avec un shell (l'image du serveur n'en a pas) ; il s'arrête ensuite.
+  preparation-rushes:
+    image: busybox:stable
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - /srv/rushes:/media
+    command: ["chown", "65532:65532", "/media"]
+    restart: "no"
+
   bivouac-dit:
     image: ghcr.io/remichapeaublanc/bivouac-dit:latest
     container_name: bivouac-dit
     depends_on:
       preparation:
+        condition: service_completed_successfully
+      preparation-rushes:
         condition: service_completed_successfully
     network_mode: host
     user: "65532:65532"
@@ -48,7 +64,9 @@ services:
       # Synology (disques USB) : - /volumeUSB1/usbshare:/prete/disks:rslave   (si « rslave » est refusé, le retirer)
       # Linux / Pi :             - /media:/prete/disks:rslave
       # Partages réseau montés : - /mnt/partages:/prete/remotes:rslave
-      # Un dossier de rushes sur un disque de la machine : - /chemin/rushes:/media
+      # Dossier des rushes sur un disque de la machine. Pour le changer, écrire le même chemin ici et dans
+      # « preparation-rushes » (Synology : /volume1/rushes). Le logiciel le propose sous le nom « /media ».
+      - /srv/rushes:/media
 
 volumes:
   bivouac-donnees:

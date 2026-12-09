@@ -48,7 +48,9 @@ services:
       # Disques branchés : décommenter et adapter.
       # Mac : la propagation « rslave » n'existe pas ; un disque se prête avec - /Volumes/MonDisque:/prete/disks
       # (il faut alors le brancher avant le démarrage).
-      # Un dossier de rushes sur un disque de la machine : - /chemin/rushes:/media
+      # Dossier des rushes : « rushes », dans votre dossier personnel (créé s'il manque). Le logiciel le
+      # propose sous le nom « /media ». Pour un autre dossier, changer le chemin avant les deux-points.
+      - ${HOME}/rushes:/media
 
 volumes:
   bivouac-donnees:
