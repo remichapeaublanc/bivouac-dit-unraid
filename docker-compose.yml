@@ -4,8 +4,8 @@
 # Linux / Pi : docker compose up -d      Mac : utiliser docker-compose-mac.yml.
 #
 # Portes fixes : page web 47100, postes 47200 et 47201 (D-9.49). Aucun réglage à écrire.
-# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 ; le jeton d'installation est dans le journal du
-# conteneur (ligne « setup.token »).
+# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 dans les 30 minutes pour choisir le code ;
+# sinon, redémarrer le conteneur.
 
 name: bivouac-dit
 
