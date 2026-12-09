@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/remichapeaublanc/bivouac-dit-unraid</Support>
   <Project>https://github.com/remichapeaublanc/bivouac-dit-unraid</Project>
-  <Overview>Bivouac-DIT remplace le DIT sur un tournage : il décharge les cartes caméra sur ce serveur, fait les copies et les prouve. Ouvrez la page web, lisez le jeton d'installation dans les Logs du conteneur (ligne setup.token), puis suivez l'assistant. Le serveur tourne sous l'utilisateur 99:100, en lecture seule, sans droits d'administrateur. (EN: Bivouac-DIT offloads camera cards to this server, makes proven copies. Open the web page, read the setup token in the container Logs, follow the wizard.)</Overview>
+  <Overview>Bivouac-DIT remplace le DIT sur un tournage : il décharge les cartes caméra sur ce serveur, fait les copies et les prouve. Ouvrez la page web dans les 30 minutes, choisissez votre code, puis suivez l'assistant. Le serveur tourne sous l'utilisateur 99:100, en lecture seule, sans droits d'administrateur. (EN: Bivouac-DIT offloads camera cards to this server, makes proven copies. Open the web page within 30 minutes, choose your code, follow the wizard.)</Overview>
   <Category>MediaServer:Video Tools:</Category>
   <WebUI>http://[IP]:[PORT:47100]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.xml</TemplateURL>
