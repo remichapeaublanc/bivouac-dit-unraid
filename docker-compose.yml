@@ -1,0 +1,54 @@
+# Bivouac-DIT : Synology (Container Manager), Linux, Raspberry Pi, Portainer.
+# Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml
+# Synology : Container Manager > Projet > Créer > « Charger un fichier docker-compose.yml ».
+# Linux / Pi : docker compose up -d      Mac : utiliser docker-compose-mac.yml.
+#
+# Portes fixes : page web 47100, postes 47200 et 47201 (D-9.49). Aucun réglage à écrire.
+# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 ; le jeton d'installation est dans le journal du
+# conteneur (ligne « setup.token »).
+
+name: bivouac-dit
+
+services:
+  # Prépare le volume de données : monté une fois sur /home/nonroot de l'image, un volume neuf prend le
+  # propriétaire du serveur (65532). Même image que le serveur, aucune autre à télécharger. Il s'arrête ensuite.
+  preparation:
+    image: ghcr.io/remichapeaublanc/bivouac-dit:latest
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - bivouac-donnees:/home/nonroot
+    command: ["version"]
+    restart: "no"
+
+  bivouac-dit:
+    image: ghcr.io/remichapeaublanc/bivouac-dit:latest
+    container_name: bivouac-dit
+    depends_on:
+      preparation:
+        condition: service_completed_successfully
+    network_mode: host
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      - bivouac-donnees:/data
+      # Disques branchés et partages réseau : décommenter et adapter le chemin de la machine.
+      # « rslave » fait apparaître un disque branché après le démarrage.
+      # Synology (disques USB) : - /volumeUSB1/usbshare:/prete/disks:rslave   (si « rslave » est refusé, le retirer)
+      # Linux / Pi :             - /media:/prete/disks:rslave
+      # Partages réseau montés : - /mnt/partages:/prete/remotes:rslave
+      # Un dossier de rushes sur un disque de la machine : - /chemin/rushes:/media
+
+volumes:
+  bivouac-donnees:
