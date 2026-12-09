@@ -1,4 +1,5 @@
 <?xml version="1.0"?>
+<!-- Bivouac-DIT, modèle Unraid. Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.xml (à copier dans /boot/config/plugins/dockerMan/templates-user/). -->
 <Container version="2">
   <Name>bivouac-dit</Name>
   <Repository>ghcr.io/remichapeaublanc/bivouac-dit:latest</Repository>
@@ -12,10 +13,10 @@
   <WebUI>http://[IP]:[PORT:47100]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.png</Icon>
-  <ExtraParams>--user 99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges --stop-timeout=40 --log-driver=json-file --log-opt=max-size=10m --log-opt=max-file=3</ExtraParams>
-  <Config Name="Page web / Web page" Target="47100" Default="47100" Mode="" Description="Porte de la page web (réseau host : rien à publier)." Type="Port" Display="always" Required="true" Mask="false">47100</Config>
+  <ExtraParams>--user 99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges --stop-timeout=40 --restart=unless-stopped --log-driver=json-file --log-opt max-size=10m --log-opt max-file=3 --pids-limit=-1 -v /mnt/disks:/prete/disks:rslave -v /mnt/remotes:/prete/remotes:rslave</ExtraParams>
+  <Config Name="Page web / Web page" Target="47100" Default="47100" Mode="tcp" Description="Porte de la page web (réseau host : rien à publier)." Type="Port" Display="always" Required="true" Mask="false">47100</Config>
+  <Config Name="Postes / Stations" Target="47200" Default="47200" Mode="tcp" Description="Porte des postes (réseau local seulement)." Type="Port" Display="always" Required="false" Mask="false">47200</Config>
+  <Config Name="Envoi en clair / Plain" Target="47201" Default="47201" Mode="tcp" Description="Porte de l'envoi sans chiffrement (réseau local seulement)." Type="Port" Display="always" Required="false" Mask="false">47201</Config>
   <Config Name="Données / Data" Target="/data" Default="/mnt/user/appdata/bivouac-dit" Mode="rw" Description="Base, réglages, certificat des postes." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/bivouac-dit</Config>
   <Config Name="Rushes" Target="/media" Default="" Mode="rw" Description="Dossier où ranger les rushes (facultatif : vide, on le choisit plus tard dans le logiciel)." Type="Path" Display="always" Required="false" Mask="false"></Config>
-  <Config Name="Disques branchés / Unassigned disks" Target="/prete/disks" Default="/mnt/disks" Mode="rw,slave" Description="Disques branchés (Unassigned Devices)." Type="Path" Display="always" Required="false" Mask="false">/mnt/disks</Config>
-  <Config Name="Partages réseau / Remote shares" Target="/prete/remotes" Default="/mnt/remotes" Mode="rw,slave" Description="Partages réseau montés (Unassigned Devices)." Type="Path" Display="always" Required="false" Mask="false">/mnt/remotes</Config>
 </Container>
