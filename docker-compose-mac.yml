@@ -9,17 +9,19 @@
 name: bivouac-dit
 
 services:
-  # Prépare le volume de données : monté une fois sur /home/nonroot de l'image, un volume neuf prend le
-  # propriétaire du serveur (65532). Même image que le serveur, aucune autre à télécharger. Il s'arrête ensuite.
+  # Prépare les dossiers, puis s'arrête (c'est voulu) : il donne les données et les rushes au serveur
+  # (utilisateur 65532). Image minuscule avec un shell (l'image du serveur n'en a pas).
   preparation:
-    image: ghcr.io/remichapeaublanc/bivouac-dit:latest
+    image: busybox:stable
     network_mode: none
     read_only: true
     cap_drop: [ALL]
+    cap_add: [CHOWN]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - bivouac-donnees:/home/nonroot
-    command: ["version"]
+      - bivouac-donnees:/data
+      - ${HOME}/rushes:/media
+    command: ["chown", "65532:65532", "/data", "/media"]
     restart: "no"
 
   bivouac-dit:
@@ -49,7 +51,7 @@ services:
       # Mac : la propagation « rslave » n'existe pas ; un disque se prête avec - /Volumes/MonDisque:/prete/disks
       # (il faut alors le brancher avant le démarrage).
       # Dossier des rushes : « rushes », dans votre dossier personnel (créé s'il manque). Le logiciel le
-      # propose sous le nom « /media ». Pour un autre dossier, changer le chemin avant les deux-points.
+      # propose sous le nom « /media ». Pour un autre dossier, changer le chemin avant les deux-points, ici et dans « preparation ».
       - ${HOME}/rushes:/media
 
 volumes:
