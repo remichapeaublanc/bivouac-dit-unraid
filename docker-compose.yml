@@ -1,6 +1,6 @@
-# Bivouac-DIT : Synology (Container Manager), Linux, Raspberry Pi, Portainer. Mac : docker-compose-mac.yml.
-# Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml
-# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 dans les 30 minutes pour choisir le code ; sinon, redémarrer.
+# Bivouac-DIT : Synology (Container Manager), Linux, Raspberry Pi, autres NAS Docker.
+# Mac et Windows (Docker Desktop) : utilisez docker-compose-mac.yml.
+# Après démarrage, ouvrez http://ADRESSE_DE_LA_MACHINE:47100 dans les 30 minutes (sinon redémarrez le conteneur).
 
 name: bivouac-dit
 
@@ -21,8 +21,10 @@ services:
         max-file: "3"
     volumes:
       - bivouac-appdata:/appdata
-      # Dossier des rushes : retirez le # de la ligne suivante et remplacez /CHEMIN/DU/DOSSIER par le chemin de votre dossier.
+      # Dossier des rushes : retirez le "# " ci-dessous et remplacez /CHEMIN/DU/DOSSIER par votre dossier (ex. /volume1/rushes).
       # - /CHEMIN/DU/DOSSIER:/main
+      # Disques USB sur Linux / Raspberry Pi (avec la règle udev) : retirez le "# " ci-dessous.
+      # - /mnt/disks:/disks:rslave
 
 volumes:
   bivouac-appdata:

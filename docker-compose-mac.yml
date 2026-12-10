@@ -1,6 +1,5 @@
-# Bivouac-DIT sur Docker pour Mac (réseau « bridge » : le Mac n'a pas le réseau « host »).
-# Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose-mac.yml
-# Puis ouvrir http://localhost:47100 dans les 30 minutes pour choisir le code ; sinon, redémarrer.
+# Bivouac-DIT sur Docker Desktop (Mac et Windows — réseau « bridge »).
+# Après démarrage, ouvrez http://localhost:47100 dans les 30 minutes (sinon redémarrez le conteneur).
 
 name: bivouac-dit
 
@@ -24,7 +23,7 @@ services:
         max-file: "3"
     volumes:
       - bivouac-appdata:/appdata
-      # Dossier des rushes : retirez le # de la ligne suivante et remplacez /CHEMIN/DU/DOSSIER par le chemin de votre dossier.
+      # Dossier des rushes : retirez le "# " ci-dessous et remplacez /CHEMIN/DU/DOSSIER par votre dossier sur un gros disque externe.
       # - /CHEMIN/DU/DOSSIER:/main
 
 volumes:

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Maintainer>
   <Profile>Bivouac-DIT : décharge des cartes caméra, copies prouvées. / Camera card offload with proven copies.</Profile>
-  <Forum></Forum>
+  <Icon>https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.png</Icon>
+  <Forum>https://github.com/remichapeaublanc/bivouac-dit-unraid/issues</Forum>
 </Maintainer>
