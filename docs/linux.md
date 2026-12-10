@@ -13,7 +13,7 @@ Compatible Debian, Ubuntu, Raspberry Pi OS et la plupart des Linux 64 bits (Inte
 Collez dans le terminal et répondez aux 2 questions :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
 ```
 
 *(Installe Docker si besoin, configure le dossier rushes, les droits et le montage auto des disques USB, puis affiche l'adresse à ouvrir.)*
@@ -33,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 - **Mettre à jour** *(sauvegarde auto des réglages)* :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/install.sh | sudo bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --update
 ```
 
 - **Disque USB** : exFAT / FAT / NTFS fonctionnent dès le branchement. Pour un disque en **ext4**, la première fois uniquement :
@@ -55,7 +55,7 @@ curl -fsSL https://get.docker.com | sudo sh
 2. **Télécharger** :
 ```bash
 mkdir -p ~/bivouac && cd ~/bivouac
-curl -fsSLO https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml
 ```
 
 3. **Configurer** (`nano docker-compose.yml`, enregistrer : `Ctrl+O`, Entrée, `Ctrl+X`) :
@@ -65,7 +65,7 @@ curl -fsSLO https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unrai
 4. **Montage auto USB** (optionnel) :
 ```bash
 sudo mkdir -p /mnt/disks
-sudo curl -fsSL -o /etc/udev/rules.d/99-bivouac-disques.rules https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/99-bivouac-disques.rules
+sudo curl -fsSL -o /etc/udev/rules.d/99-bivouac-disques.rules https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/99-bivouac-disques.rules
 sudo udevadm control --reload && sudo udevadm trigger --action=add --subsystem-match=block
 ```
 

@@ -14,7 +14,7 @@
 
 ## 2. Installer le projet
 
-1. Téléchargez [**docker-compose.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose.yml) *(clic droit › Enregistrer sous)*.
+1. Téléchargez [**docker-compose.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml) *(clic droit › Enregistrer sous)*.
 2. **Container Manager** › **Projet** › **Créer** :
    - **Nom du projet** : `bivouac-dit`
    - **Chemin** : un dossier vide (ex. `/docker/bivouac-dit`)

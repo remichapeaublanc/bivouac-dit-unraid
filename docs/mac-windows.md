@@ -15,7 +15,7 @@
 
 ```bash
 mkdir -p ~/bivouac && cd ~/bivouac
-curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose-mac.yml
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose-mac.yml
 ```
 
 2. Ouvrez le fichier (`nano docker-compose.yml` — n'utilisez **pas** TextEdit) :
@@ -39,7 +39,7 @@ docker compose up -d
 <summary><strong>Étapes pour Windows (Docker Desktop)</strong></summary>
 
 1. Créez un dossier `bivouac` (ex. `C:\Users\VotreNom\bivouac`).
-2. Téléchargez [**docker-compose-mac.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose-mac.yml) *(clic droit › Enregistrer sous)* dans ce dossier en le renommant **`docker-compose.yml`**.
+2. Téléchargez [**docker-compose-mac.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose-mac.yml) *(clic droit › Enregistrer sous)* dans ce dossier en le renommant **`docker-compose.yml`**.
 3. Ouvrez-le avec le **Bloc-notes**, remplacez `# - /CHEMIN/DU/DOSSIER:/main` par votre dossier externe (avec des `/`, ex. `- D:/rushes:/main`) et enregistrez.
 4. Clic droit dans le dossier › **Ouvrir dans le Terminal** (PowerShell) :
 
@@ -52,7 +52,7 @@ docker compose up -d
 ## Premier démarrage
 
 1. Ouvrez **`http://localhost:47100`**.
-2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `docker compose restart`)*.
+2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `cd ~/bivouac && docker compose restart`)*.
 3. Validez **`/main`** dans l'assistant. C'est prêt.
 
 👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md)

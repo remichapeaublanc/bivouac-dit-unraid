@@ -21,8 +21,8 @@ sudo chown 65532:100 /CHEMIN/VERS/VOS/RUSHES
 ## 2. Déployer le projet Compose
 
 1. Téléchargez le fichier *(clic droit › Enregistrer sous)* :
-   - **NAS / Linux** (TrueNAS, OMV, Portainer, QNAP…) : [**docker-compose.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose.yml)
-   - **Docker Desktop (Mac / Windows)** : [**docker-compose-mac.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/docker-compose-mac.yml)
+   - **NAS / Linux** (TrueNAS, OMV, Portainer, QNAP…) : [**docker-compose.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml)
+   - **Docker Desktop (Mac / Windows)** : [**docker-compose-mac.yml**](https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose-mac.yml)
 2. Chargez-le dans votre interface (nom : `bivouac-dit`) et modifiez **une seule ligne** sous *Dossier des rushes* :
 
 ```yaml

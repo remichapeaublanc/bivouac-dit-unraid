@@ -3,18 +3,16 @@
 # Bivouac-DIT — Assistant d'installation et de mise à jour (Linux / Raspberry Pi)
 #
 # Installation :
-#   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
 #
 # Mise à jour :
-#   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/install.sh | sudo bash -s -- --update
+#   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --update
 # ==============================================================================
 
 set -euo pipefail
 
-# NOTE BRANCHE DE TEST : repasser à "main" lors de la fusion sur main.
-BIVOUAC_REF="${BIVOUAC_REF:-parcours-debutant}"
+BIVOUAC_REF="${BIVOUAC_REF:-main}"
 RAW_BASE="https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/${BIVOUAC_REF}"
-IMAGE="ghcr.io/remichapeaublanc/bivouac-dit:latest"
 UDEV_RULE_DEST="/etc/udev/rules.d/99-bivouac-disques.rules"
 
 # --- Fonctions d'affichage ----------------------------------------------------

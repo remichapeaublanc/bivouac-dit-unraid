@@ -35,7 +35,7 @@
 1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez :
 
 ```bash
-curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.xml https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/parcours-debutant/bivouac-dit.xml
+curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.xml https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/bivouac-dit.xml
 ```
 
 2. Onglet **DOCKER** › **Add Container** › menu **Template** : choisissez **`bivouac-dit`**.
