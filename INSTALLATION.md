@@ -28,9 +28,18 @@ Avec le nouveau fichier Compose, l'ancienne base reste de côté dans l'ancien v
 
 ## Unraid
 
-**Installer** (bientôt plus simple : par l'onglet **Apps**)
+**Installer**
 
-Tout se fait dans la page web d'Unraid, onglet **DOCKER**.
+Tout se fait dans la page web d'Unraid.
+
+1. Onglet **APPS** : cherchez `Bivouac`, puis cliquez **Install** sur la fiche « bivouac-dit ».
+2. Dans le formulaire :
+   - **Rushes** : cliquez dans le champ et choisissez le dossier du stockage principal des rushes, sur un gros disque (un partage créé dans l'onglet **SHARES**, vide).
+   - **Données / Data** : laissez la valeur proposée si ce dossier n'existe pas encore ; s'il existe (ancienne installation), il doit être vide.
+3. Cliquez **Apply**. À la fin du téléchargement, cliquez **Done**.
+4. Puis « Au premier démarrage ».
+
+**Si Bivouac n'apparaît pas dans APPS** : onglet **DOCKER**, à la main.
 
 1. En bas de la page, cliquez **Add Container**.
 2. En haut à droite, passez de **Basic View** à **Advanced View**.
@@ -45,7 +54,7 @@ Tout se fait dans la page web d'Unraid, onglet **DOCKER**.
    - **Config Type** : **Path**
    - **Name** : `Réglages`
    - **Container Path** : `/appdata`
-   - **Host Path** : un dossier neuf, par exemple `/mnt/user/appdata/bivouac-dit`. S'il existe déjà (ancienne installation), prenez un autre nom, par exemple `/mnt/user/appdata/bivouac-dit-2`.
+   - **Host Path** : un dossier neuf, par exemple `/mnt/user/appdata/bivouac-dit`. S'il existe déjà (ancienne installation), il doit être vide.
    - **Access Mode** : **Read/Write**
    - Cliquez **Add**.
 5. **Rushes** : cliquez de nouveau **Add another Path, Port, Variable, Label or Device** :
