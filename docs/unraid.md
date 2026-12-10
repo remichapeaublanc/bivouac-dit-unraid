@@ -25,6 +25,7 @@
 ## Au quotidien
 
 - **Disque USB externe (montage auto)** : installez le plugin **Unassigned Devices** (onglet **APPS**). Dans **MAIN › Unassigned Devices**, cliquez l'engrenage sur votre disque et activez **Automount**.
+- **Débrancher un disque USB** : **MAIN › Unassigned Devices** › **Unmount** d'abord.
 - **Mettre à jour** *(réglages et rushes conservés)* : onglet **DOCKER** › **Check for Updates** › **apply update** sur `bivouac-dit`.
 
 ## Plan B
@@ -41,6 +42,20 @@ curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.xml h
 2. Onglet **DOCKER** › **Add Container** › menu **Template** : choisissez **`bivouac-dit`**.
 3. Renseignez **Rushes** (ex. `/mnt/user/rushes`), laissez **Données / Data** par défaut › **Apply** › **Done**.
 4. Passez à [2. Premier démarrage](#2-premier-démarrage).
+
+</details>
+
+<details>
+<summary><strong>Disque USB arraché sans « Unmount » : il affiche « Reboot » ? (1 commande)</strong></summary>
+
+1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez (remplacez `HDD-3To` par le nom du disque affiché dans **Unassigned Devices**) :
+
+```bash
+umount /mnt/disks/HDD-3To
+```
+
+2. **MAIN › Unassigned Devices** : le disque se remonte seul (**Automount**) ; sinon cliquez **Mount**.
+3. Bivouac le retrouve seul, sans redémarrage.
 
 </details>
 

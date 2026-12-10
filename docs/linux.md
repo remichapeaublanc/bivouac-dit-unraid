@@ -10,7 +10,7 @@ Compatible Debian, Ubuntu, Raspberry Pi OS et la plupart des Linux 64 bits (Inte
 
 ## 1. Installer (1 commande guidée)
 
-Collez dans le terminal et répondez aux 2 questions :
+Collez dans le terminal et répondez aux 3 questions :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
