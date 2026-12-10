@@ -1,20 +1,14 @@
-# Installer l'application Bivouac-DIT sur les postes Mac
+# Application des postes Mac
 
-[← Retour à l'accueil](../README.md)
+[← Accueil](../README.md)
 
-Une fois le **serveur** installé et configuré, installez l'application sur chaque Mac qui servira à décharger les cartes caméra.
+À installer sur chaque Mac de décharge, une fois le serveur démarré.
 
-## Installation (1 minute par poste)
-
-1. Récupérez le fichier **`Bivouac-DIT-NUMERO.dmg`** *(depuis la page web de votre serveur ou la distribution fournie par l'administrateur du tournage)* et copiez-le sur chaque Mac (par exemple avec une clé USB).
-2. Double-cliquez sur le fichier `.dmg`, puis glissez **Bivouac-DIT** dans le dossier **Applications**.
-3. Ouvrez **Bivouac-DIT** :
-   - Sur le même réseau local que le serveur, l'application **trouve le serveur toute seule**.
-   - Si elle ne le détecte pas automatiquement, cliquez sur **Avancé** et saisissez l'adresse IP du serveur (par exemple `192.168.1.20`).
+1. Copiez **`Bivouac-DIT-NUMERO.dmg`** sur chaque Mac (clé USB ou téléchargement fourni avec votre version).
+2. Ouvrez le `.dmg` et glissez **Bivouac-DIT** dans **Applications**.
+3. Lancez l'appli : elle trouve le serveur toute seule sur le réseau local *(sinon : cliquez **Avancé** et entrez l'IP du serveur)*.
 
 > [!IMPORTANT]
-> **Compatibilité des versions** : l'application Mac et le serveur doivent avoir les **deux mêmes premiers chiffres** de version (par exemple `0.19.x` des deux côtés). Si vous mettez à jour le serveur vers une nouvelle version majeure/mineure, pensez à mettre à jour l'application sur les postes Mac.
+> L'appli Mac et le serveur doivent partager les **deux mêmes premiers chiffres** de version (ex. `0.19.x`).
 
----
-
-Un problème de connexion entre le Mac et le serveur ? Consultez le [**Guide de dépannage**](depannage.md).
+Un souci ? → [Dépannage](depannage.md)
