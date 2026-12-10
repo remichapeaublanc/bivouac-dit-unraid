@@ -1,0 +1,33 @@
+# Bivouac-DIT : monte chaque disque USB dans /mnt/disks/<ETIQUETTE> au branchement et au démarrage de la machine,
+# le démonte au débranchement, le remonte au rebranchement. Le conteneur prête /mnt/disks (voir INSTALLATION.md).
+# Ne touche jamais un disque déjà monté ni un disque du système (étiquettes de Raspberry Pi OS et d'Ubuntu, partitions EFI et racine).
+# Retrait : sudo rm /etc/udev/rules.d/99-bivouac-disques.rules && sudo udevadm control --reload
+
+ACTION!="add", GOTO="bivouac_fin"
+SUBSYSTEM!="block", GOTO="bivouac_fin"
+ENV{ID_BUS}!="usb", GOTO="bivouac_fin"
+ENV{ID_FS_USAGE}!="filesystem", GOTO="bivouac_fin"
+
+# Disque du système (un Pi peut démarrer sur un SSD USB) : jamais monté ici.
+ENV{ID_FS_LABEL}=="rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP", GOTO="bivouac_fin"
+ENV{ID_PART_ENTRY_TYPE}=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae", GOTO="bivouac_fin"
+# Déjà monté ailleurs (système, fstab) : on n'y touche pas.
+PROGRAM=="/usr/bin/findmnt -rn -S $devnode", GOTO="bivouac_fin"
+
+# Nom du dossier : l'étiquette (elle doit commencer par une lettre ou un chiffre), sinon l'UUID.
+ENV{ID_FS_LABEL}=="[A-Za-z0-9]*", ENV{SYSTEMD_MOUNT_WHERE}="/mnt/disks/$env{ID_FS_LABEL}"
+ENV{SYSTEMD_MOUNT_WHERE}=="", ENV{ID_FS_UUID}=="[A-Za-z0-9]*", ENV{SYSTEMD_MOUNT_WHERE}="/mnt/disks/$env{ID_FS_UUID}"
+ENV{SYSTEMD_MOUNT_WHERE}=="", GOTO="bivouac_fin"
+
+# exFAT, FAT, NTFS n'ont pas de propriétaire : on donne le disque à l'utilisateur du conteneur (65532, groupe 100).
+ENV{ID_FS_TYPE}=="exfat|vfat|ntfs", ENV{SYSTEMD_MOUNT_OPTIONS}="uid=65532,gid=100,umask=0002,nosuid,nodev,noexec"
+ENV{SYSTEMD_MOUNT_OPTIONS}=="", ENV{SYSTEMD_MOUNT_OPTIONS}="nosuid,nodev,noexec"
+
+# Le bureau (Raspberry Pi OS avec bureau) ne doit pas monter le même disque une seconde fois dans /media.
+ENV{UDISKS_IGNORE}="1"
+
+# LazyUnmount : disque arraché pendant qu'un fichier est ouvert dans le conteneur, le montage disparaît quand même (sinon il reste bloqué
+# et le rebranchement ne remonte rien). Le conteneur qui tenait le fichier reçoit des erreurs d'écriture, comme il se doit.
+RUN{program}+="/usr/bin/systemd-mount --no-block --automount=no --collect --bind-device --property=LazyUnmount=yes $devnode"
+
+LABEL="bivouac_fin"
