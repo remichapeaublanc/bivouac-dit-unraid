@@ -1,39 +1,14 @@
-# Bivouac-DIT : Synology (Container Manager), Linux, Raspberry Pi, Portainer.
+# Bivouac-DIT : Synology (Container Manager), Linux, Raspberry Pi, Portainer. Mac : docker-compose-mac.yml.
 # Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose.yml
-# Synology : Container Manager > Projet > Créer > « Charger un fichier docker-compose.yml ».
-# Linux / Pi : docker compose up -d      Mac : utiliser docker-compose-mac.yml.
-#
-# Portes fixes : page web 47100, postes 47200 et 47201 (D-9.49). Aucun réglage à écrire.
-# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 dans les 30 minutes pour choisir le code ;
-# sinon, redémarrer le conteneur.
+# Puis ouvrir http://ADRESSE_DE_LA_MACHINE:47100 dans les 30 minutes pour choisir le code ; sinon, redémarrer.
 
 name: bivouac-dit
 
 services:
-  # Prépare les dossiers, puis s'arrête (c'est voulu, ne le relancez pas) : il donne les données et les rushes
-  # au serveur (utilisateur 65532). Image minuscule avec un shell (l'image du serveur n'en a pas).
-  preparation:
-    image: busybox:stable
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [CHOWN]
-    security_opt: ["no-new-privileges:true"]
-    volumes:
-      - bivouac-appdata:/appdata
-      # Dossier des rushes (à écrire aussi dans « bivouac-dit ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
-    command: ["sh", "-c", "chown 65532:65532 /appdata && if [ -d /main ]; then chown 65532:65532 /main; fi"]
-    restart: "no"
-
   bivouac-dit:
     image: ghcr.io/remichapeaublanc/bivouac-dit:latest
     container_name: bivouac-dit
-    depends_on:
-      preparation:
-        condition: service_completed_successfully
     network_mode: host
-    user: "65532:65532"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -46,15 +21,8 @@ services:
         max-file: "3"
     volumes:
       - bivouac-appdata:/appdata
-      # Disques branchés et partages réseau : décommenter et adapter le chemin de la machine.
-      # « rslave » fait apparaître un disque branché après le démarrage.
-      # Synology (disques USB) : - /volumeUSB1/usbshare:/disks:rslave   (si « rslave » est refusé, le retirer)
-      # Linux / Pi :             - /media:/disks:rslave
-      # Partages réseau montés : - /mnt/partages:/shares:rslave
-      # Dossier des rushes : AUCUN par défaut. Choisissez un gros disque (pas le disque du système) : retirez le #
-      # et écrivez son chemin avant « :/main », ici et dans « preparation ». Le logiciel le propose sous « /main ».
-      # Dossier des rushes (à écrire aussi dans « preparation ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
+      # Dossier des rushes : retirez le # de la ligne suivante et remplacez /CHEMIN/DU/DOSSIER par le chemin de votre dossier.
+      # - /CHEMIN/DU/DOSSIER:/main
 
 volumes:
   bivouac-appdata:

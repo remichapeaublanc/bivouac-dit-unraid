@@ -1,41 +1,17 @@
-# Bivouac-DIT sur Docker pour Mac (le Mac ne permet pas le réseau « host » : réseau « bridge », trois portes publiées).
+# Bivouac-DIT sur Docker pour Mac (réseau « bridge » : le Mac n'a pas le réseau « host »).
 # Télécharger : https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/docker-compose-mac.yml
-# Lancer : docker compose -f docker-compose-mac.yml up -d
-#
-# Portes fixes : page web 47100, postes 47200 et 47201 (D-9.49). Aucun réglage à écrire.
-# Puis ouvrir http://localhost:47100 dans les 30 minutes pour choisir le code ;
-# sinon, redémarrer le conteneur.
+# Puis ouvrir http://localhost:47100 dans les 30 minutes pour choisir le code ; sinon, redémarrer.
 
 name: bivouac-dit
 
 services:
-  # Prépare les dossiers, puis s'arrête (c'est voulu) : il donne les données et les rushes au serveur
-  # (utilisateur 65532). Image minuscule avec un shell (l'image du serveur n'en a pas).
-  preparation:
-    image: busybox:stable
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [CHOWN]
-    security_opt: ["no-new-privileges:true"]
-    volumes:
-      - bivouac-appdata:/appdata
-      # Dossier des rushes (à écrire aussi dans « bivouac-dit ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
-    command: ["sh", "-c", "chown 65532:65532 /appdata && if [ -d /main ]; then chown 65532:65532 /main; fi"]
-    restart: "no"
-
   bivouac-dit:
     image: ghcr.io/remichapeaublanc/bivouac-dit:latest
     container_name: bivouac-dit
-    depends_on:
-      preparation:
-        condition: service_completed_successfully
     ports:
       - "47100:47100"
       - "47200:47200"
       - "47201:47201"
-    user: "65532:65532"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -48,13 +24,8 @@ services:
         max-file: "3"
     volumes:
       - bivouac-appdata:/appdata
-      # Disques branchés : décommenter et adapter.
-      # Mac : la propagation « rslave » n'existe pas ; un disque se prête avec - /Volumes/MonDisque:/disks
-      # (il faut alors le brancher avant le démarrage).
-      # Dossier des rushes : AUCUN par défaut. Choisissez un gros disque (pas le disque du système) : retirez le #
-      # et écrivez son chemin avant « :/main », ici et dans « preparation ». Le logiciel le propose sous « /main ».
-      # Dossier des rushes (à écrire aussi dans « preparation ») :
-      # - /CHEMIN/DU/DOSSIER/DES/RUSHES:/main
+      # Dossier des rushes : retirez le # de la ligne suivante et remplacez /CHEMIN/DU/DOSSIER par le chemin de votre dossier.
+      # - /CHEMIN/DU/DOSSIER:/main
 
 volumes:
   bivouac-appdata:
