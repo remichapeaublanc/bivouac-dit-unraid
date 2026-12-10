@@ -12,6 +12,7 @@ Le manuel pas à pas est dans [`INSTALLATION.md`](INSTALLATION.md). Il a une par
 | Unraid | onglet **Apps**, ou **Docker › Add Container** (voir le manuel) |
 | Synology (Container Manager), Linux, Raspberry Pi | [`docker-compose.yml`](docker-compose.yml) |
 | Mac (Docker Desktop) | [`docker-compose-mac.yml`](docker-compose-mac.yml) |
+| Autre machine (autre NAS, Windows…) | voir la partie « Autre machine » du manuel |
 
 Dans un fichier Compose, une seule ligne est à changer : celle du dossier des rushes.
 
