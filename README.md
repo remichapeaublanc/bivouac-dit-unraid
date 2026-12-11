@@ -23,6 +23,7 @@
 ## Suite & aide
 
 - [**Installer l'appli sur les postes Mac →**](docs/appli-mac.md)
+- [**Installer le poste Linux (terminal) →**](docs/poste-linux.md)
 - [**Dépannage & ancienne installation (< 0.19.34) →**](docs/depannage.md)
 
 <details>
