@@ -7,6 +7,7 @@ name: bivouac-dit
 services:
   bivouac-dit:
     image: ghcr.io/remichapeaublanc/bivouac-dit:latest
+    pull_policy: always
     container_name: bivouac-dit
     network_mode: host
     read_only: true

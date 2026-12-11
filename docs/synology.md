@@ -48,11 +48,14 @@
 
 Vos réglages et votre base sont dans un volume Docker séparé (`bivouac-appdata`) : ils sont **conservés** par cette procédure.
 
-1. **Projet** › `bivouac-dit` › **Action** › **Arrêter**, puis **Action** › **Nettoyer** *(supprime uniquement le conteneur, pas la base)*.
-2. **Image** › sélectionnez `ghcr.io/remichapeaublanc/bivouac-dit` › **Supprimer**.
-3. **Projet** › `bivouac-dit` › **Action** › **Construire** *(retélécharge la dernière version et redémarre le serveur)*.
+1. **Projet** › `bivouac-dit` › **Action** › **Arrêter**.
+2. **Action** › **Créer** *(télécharge la dernière version et redémarre le serveur)*.
 
-*(Si un badge **Mise à jour disponible** apparaît déjà dans l'onglet **Image**, vous pouvez aussi cliquer dessus puis faire **Projet › Construire**.)*
+Installé avant la version 0.19.56 : **Projet** › `bivouac-dit` › **Modifier**, ajoutez sous la ligne `image:` la ligne ci-dessous (même décalage), puis **Enregistrer**.
+
+```yaml
+    pull_policy: always
+```
 
 </details>
 
@@ -71,7 +74,7 @@ Dans **Projet** › `bivouac-dit` › onglet **YAML**, ajoutez cette ligne juste
 <summary><strong>Voir le journal (logs) ou repartir de zéro</strong></summary>
 
 - **Journal** : **Container Manager** › **Conteneur** › `bivouac-dit` › **Action** › **Détails** › **Journal**.
-- **Repartir d'une base vierge** : comme Container Manager n'affiche pas les volumes Docker, renommez `bivouac-appdata` (par ex. en `bivouac-appdata-2`) aux deux endroits dans le YAML du projet, puis faites **Arrêter › Nettoyer › Construire**.
+- **Repartir d'une base vierge** : comme Container Manager n'affiche pas les volumes Docker, renommez `bivouac-appdata` (par ex. en `bivouac-appdata-2`) aux deux endroits dans le YAML du projet, puis faites **Arrêter › Créer**.
 
 </details>
 
