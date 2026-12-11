@@ -18,4 +18,6 @@ L'appli Mac et le serveur doivent partager les **deux mêmes premiers chiffres**
 
 </details>
 
+*Désinstaller : glissez **Bivouac-DIT** du dossier **Applications** vers la Corbeille.*
+
 Un souci ? → [Dépannage](depannage.md)

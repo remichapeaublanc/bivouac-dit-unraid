@@ -61,4 +61,13 @@ Retéléchargez l'image `ghcr.io/remichapeaublanc/bivouac-dit:latest` puis relan
 
 </details>
 
+<details>
+<summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
+
+1. Dans votre interface Docker, arrêtez et supprimez le projet / stack `bivouac-dit` (puis l'image si souhaité).
+2. *(Optionnel)* Supprimez le volume `bivouac-appdata` pour effacer aussi les réglages.
+3. Votre dossier de rushes reste intact.
+
+</details>
+
 Un souci ? → [Dépannage](depannage.md)

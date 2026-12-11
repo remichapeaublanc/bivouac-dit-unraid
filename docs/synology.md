@@ -75,4 +75,15 @@ Dans **Projet** › `bivouac-dit` › onglet **YAML**, ajoutez cette ligne juste
 
 </details>
 
+<details>
+<summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
+
+1. **Container Manager** › **Projet** › `bivouac-dit` › **Action** › **Arrêter**, puis **Supprimer**.
+2. **Image** › sélectionnez `ghcr.io/remichapeaublanc/bivouac-dit` › **Supprimer**.
+3. Supprimez le dossier `/docker/bivouac-dit` si souhaité. Votre dossier partagé de rushes reste intact.
+
+*(Les réglages restent dans le volume Docker `bivouac-appdata` : une réinstallation les retrouve.)*
+
+</details>
+
 Un souci ? → [Dépannage](depannage.md)

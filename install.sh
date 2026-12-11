@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Bivouac-DIT — Assistant d'installation et de mise à jour (Linux / Raspberry Pi)
+# Bivouac-DIT — Assistant d'installation, mise à jour et désinstallation
+# (Linux / Raspberry Pi / PC Linux de bureau)
 #
 # Installation :
 #   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
 #
 # Mise à jour :
 #   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --update
+#
+# Désinstallation :
+#   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --uninstall
 # ==============================================================================
 
 set -euo pipefail
@@ -80,15 +84,16 @@ fi
 MODE="install"
 for arg in "$@"; do
   case "$arg" in
-    --update|-u) MODE="update" ;;
+    --update|-u)    MODE="update" ;;
+    --uninstall|-r) MODE="uninstall" ;;
     --help|-h)
-      printf "Usage : sudo bash install.sh [--update]\n"
+      printf "Usage : sudo bash install.sh [--update | --uninstall]\n"
       exit 0
       ;;
   esac
 done
 
-# --- Détection de l'adresse IP locale -----------------------------------------
+# --- Détection de l'adresse IP locale et de l'environnement -------------------
 detect_ip() {
   local ip=""
   if command -v hostname >/dev/null 2>&1; then
@@ -100,7 +105,39 @@ detect_ip() {
   printf "%s" "${ip:-ADRESSE-DE-LA-MACHINE}"
 }
 
+is_desktop_linux() {
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}${XDG_CURRENT_DESKTOP:-}" ]; then
+    return 0
+  fi
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet display-manager 2>/dev/null; then
+    return 0
+  fi
+  if command -v pgrep >/dev/null 2>&1 && pgrep -x 'cinnamon|gnome-shell|plasmashell|xfce4-session|mate-session|lxqt-session|wayfire|labwc|openbox' >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
 # --- Vérification / installation de Docker + Compose v2 -----------------------
+install_docker_ubuntu_derivative() {
+  local codename="$1"
+  info "Distribution basée sur Ubuntu (${codename}) détectée : ajout du dépôt officiel Docker Ubuntu..."
+  # Nettoyer un éventuel dépôt Docker cassé (ex. Debian trixie ajouté par erreur)
+  rm -f /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  chmod a+r /etc/apt/keyrings/docker.asc
+  local arch
+  arch="$(dpkg --print-architecture)"
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+    "$arch" "$codename" > /etc/apt/sources.list.d/docker.list
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+}
+
 ensure_docker() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     ok "Docker et Docker Compose sont déjà installés."
@@ -113,8 +150,20 @@ ensure_docker() {
     exit 1
   fi
 
-  info "Installation officielle de Docker en cours (cela peut prendre 1 à 2 minutes)..."
-  curl -fsSL https://get.docker.com | sh
+  # Contournement du bug get.docker.com sur les dérivés Ubuntu (Linux Mint, Pop!_OS, Zorin...)
+  local os_id="" os_id_like="" ubuntu_codename=""
+  if [ -r /etc/os-release ]; then
+    os_id="$(. /etc/os-release && printf '%s' "${ID:-}")"
+    os_id_like="$(. /etc/os-release && printf '%s' "${ID_LIKE:-}")"
+    ubuntu_codename="$(. /etc/os-release && printf '%s' "${UBUNTU_CODENAME:-}")"
+  fi
+
+  if [ "$os_id" != "ubuntu" ] && [[ " ${os_id_like} " == *" ubuntu "* ]] && [ -n "$ubuntu_codename" ] && command -v apt-get >/dev/null 2>&1; then
+    install_docker_ubuntu_derivative "$ubuntu_codename"
+  else
+    info "Installation officielle de Docker en cours (cela peut prendre 1 à 2 minutes)..."
+    curl -fsSL https://get.docker.com | sh
+  fi
 
   if command -v systemctl >/dev/null 2>&1; then
     systemctl enable --now docker >/dev/null 2>&1 || true
@@ -143,6 +192,95 @@ is_forbidden_path() {
   return 1
 }
 
+# --- Détection des partitions USB (hors partitions système) -------------------
+# Affiche une ligne par partition USB : dev|uuid|label|fstype|size|mountpoint
+list_usb_partitions() {
+  command -v lsblk >/dev/null 2>&1 || return 0
+  command -v udevadm >/dev/null 2>&1 || return 0
+
+  local dev props bus usage label parttype uuid fstype size mp
+  while IFS= read -r dev; do
+    [ -b "$dev" ] || continue
+    props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
+    bus="$(printf '%s\n' "$props" | awk -F= '$1=="ID_BUS"{print $2; exit}')"
+    usage="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_USAGE"{print $2; exit}')"
+    [ "$bus" = "usb" ] && [ "$usage" = "filesystem" ] || continue
+
+    label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
+    case "$label" in
+      rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) continue ;;
+    esac
+    # Partitions système (EFI, démarrage), exclues comme dans 99-bivouac-disques.rules
+    parttype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_PART_ENTRY_TYPE"{print $2; exit}')"
+    case "$parttype" in
+      c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) continue ;;
+    esac
+
+    uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
+    fstype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_TYPE"{print $2; exit}')"
+    size="$(lsblk -dnro SIZE "$dev" 2>/dev/null || echo "?")"
+    mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
+
+    # Ne jamais lister une partition système montée sur / ou /boot
+    case "$mp" in
+      /|/boot|/boot/*) continue ;;
+    esac
+
+    printf '%s|%s|%s|%s|%s|%s\n' "$dev" "$uuid" "$label" "$fstype" "$size" "$mp"
+  done < <(lsblk -rnpo NAME,TYPE 2>/dev/null | awk '$2=="part" || $2=="disk" {print $1}')
+}
+
+# --- Remontage des disques USB déjà montés ailleurs que /mnt/disks ------------
+handle_already_mounted_usb() {
+  local uuid_filter="${1:-}" # vide = tous les disques USB, sinon UUID1|UUID2
+  local dev uuid label fstype size mp name new_mp
+
+  # La liste arrive sur le canal 3 : les questions posées dans la boucle ne peuvent pas la consommer.
+  while IFS='|' read -r -u 3 dev uuid label fstype size mp; do
+    [ -n "$dev" ] || continue
+    [ -n "$mp" ] || continue
+    [[ "$mp" == /mnt/disks/* ]] && continue
+
+    if [ -n "$uuid_filter" ]; then
+      # Comparaison exacte (pas d'expression régulière : un « . » ne doit jamais servir de joker)
+      case "|${uuid_filter}|" in
+        *"|${uuid}|"*) ;;
+        *) continue ;;
+      esac
+    fi
+
+    name="${label:-${uuid:-$dev}}"
+    warn "Disque USB déjà monté ailleurs : ${name} (${mp})."
+    printf "  Tant qu'il reste monté dans %s, Bivouac-DIT ne peut pas le voir.\n" "$mp"
+    if ask_yes_no "Le démonter et le remonter dans /mnt/disks maintenant ?" "O"; then
+      local unmounted="no"
+      if command -v udisksctl >/dev/null 2>&1 && udisksctl unmount -b "$dev" >/dev/null 2>&1; then
+        unmounted="yes"
+      elif umount "$dev" >/dev/null 2>&1; then
+        unmounted="yes"
+      fi
+
+      if [ "$unmounted" = "yes" ]; then
+        udevadm trigger --action=add "$dev" >/dev/null 2>&1 || true
+        sleep 2
+        new_mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
+        if [[ "$new_mp" == /mnt/disks/* ]]; then
+          ok "${name} est maintenant monté dans ${new_mp}."
+        else
+          warn "Débranchez ${name} 3 secondes puis rebranchez-le pour qu'il apparaisse dans /mnt/disks."
+        fi
+      else
+        warn "Impossible de démonter ${name} (un fichier est peut-être ouvert)."
+        printf "  Éjectez-le depuis le bureau, débranchez-le 3 secondes puis rebranchez-le.\n"
+      fi
+    else
+      printf "  Pensez à l'éjecter depuis le bureau, le débrancher 3 secondes puis le rebrancher.\n"
+    fi
+  done 3< <(list_usb_partitions)
+
+  return 0
+}
+
 # --- Installation de la règle udev pour les disques USB -----------------------
 install_udev_usb() {
   if ! command -v udevadm >/dev/null 2>&1 || ! command -v systemd-mount >/dev/null 2>&1; then
@@ -150,12 +288,117 @@ install_udev_usb() {
     return 1
   fi
 
+  local uuid_filter=""
+
+  if is_desktop_linux; then
+    info "PC Linux avec bureau détecté : comment gérer les disques USB ?"
+    printf "  1) Serveur dédié tournage — tous les disques USB vont dans Bivouac\n"
+    printf "     (ils n'apparaîtront plus dans le gestionnaire de fichiers du bureau)\n"
+    printf "  2) PC personnel — uniquement le(s) disque(s) USB choisi(s) maintenant\n"
+    printf "     (vos autres clés et disques USB gardent leur comportement normal)\n"
+    local usb_mode
+    while true; do
+      usb_mode="$(ask "Votre choix [2] : ")"
+      usb_mode="${usb_mode:-2}"
+      case "$usb_mode" in
+        1|2) break ;;
+        *) err "Tapez 1 ou 2." ;;
+      esac
+    done
+
+    if [ "$usb_mode" = "2" ]; then
+      while true; do
+        local -a devs=() uuids=() labels=() fstypes=() sizes=() mps=()
+        local dev uuid label fstype size mp
+        while IFS='|' read -r dev uuid label fstype size mp; do
+          [ -n "$dev" ] && [ -n "$uuid" ] || continue
+          devs+=("$dev")
+          uuids+=("$uuid")
+          labels+=("${label:-sans-nom}")
+          fstypes+=("${fstype:-?}")
+          sizes+=("$size")
+          mps+=("$mp")
+        done < <(list_usb_partitions)
+
+        if [ "${#uuids[@]}" -eq 0 ]; then
+          warn "Aucun disque USB détecté pour l'instant."
+          local retry
+          retry="$(ask "Branchez votre disque de rushes puis appuyez sur Entrée (ou tapez 'tous') : ")"
+          if [ "$retry" = "tous" ]; then
+            uuid_filter=""
+            break
+          fi
+          sleep 2
+          continue
+        fi
+
+        printf "\nDisques USB détectés :\n"
+        local i
+        for i in "${!uuids[@]}"; do
+          local status=""
+          [ -n "${mps[$i]}" ] && status=" [monté sur ${mps[$i]}]"
+          printf "  %d) %s — %s (%s)%s\n" "$((i + 1))" "${labels[$i]}" "${sizes[$i]}" "${fstypes[$i]}" "$status"
+        done
+
+        local sel
+        sel="$(ask "Numéro(s) à réserver à Bivouac (ex. 1 ou 1,2 — ou 'tous') : ")"
+        if [ "$sel" = "tous" ]; then
+          uuid_filter=""
+          break
+        fi
+
+        local selected_uuids="" token idx chosen_uuid
+        local -a tokens=()
+        IFS=',' read -r -a tokens <<< "$sel"
+        for token in "${tokens[@]}"; do
+          token="${token// /}"
+          if [[ "$token" =~ ^[0-9]+$ ]] && [ "$token" -ge 1 ] && [ "$token" -le "${#uuids[@]}" ]; then
+            idx=$((token - 1))
+            chosen_uuid="${uuids[$idx]}"
+            if [[ "$chosen_uuid" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              selected_uuids="${selected_uuids:+${selected_uuids}|}${chosen_uuid}"
+            fi
+          fi
+        done
+
+        if [ -n "$selected_uuids" ]; then
+          uuid_filter="$selected_uuids"
+          ok "La règle USB sera limitée au(x) disque(s) sélectionné(s)."
+          break
+        fi
+        err "Choix invalide. Indiquez un numéro de la liste (ex. 1)."
+      done
+    fi
+  fi
+
   info "Configuration du montage automatique des disques USB dans /mnt/disks..."
   mkdir -p /mnt/disks
-  curl -fsSL -o "$UDEV_RULE_DEST" "${RAW_BASE}/99-bivouac-disques.rules"
+
+  local tmp_rule
+  tmp_rule="$(mktemp)"
+  curl -fsSL -o "$tmp_rule" "${RAW_BASE}/99-bivouac-disques.rules"
+
+  if [ -n "$uuid_filter" ]; then
+    awk -v uf="$uuid_filter" '
+      { print }
+      /ENV\{ID_FS_USAGE\}!="filesystem"/ {
+        print ""
+        print "# Mode PC personnel : limité au(x) disque(s) sélectionné(s) lors de l'\''installation."
+        print "ENV{ID_FS_UUID}!=\"" uf "\", GOTO=\"bivouac_fin\""
+      }
+    ' "$tmp_rule" > "$UDEV_RULE_DEST"
+  else
+    cp "$tmp_rule" "$UDEV_RULE_DEST"
+  fi
+  rm -f "$tmp_rule"
+  chmod 644 "$UDEV_RULE_DEST"
+
   udevadm control --reload
   udevadm trigger --action=add --subsystem-match=block || true
-  ok "Les disques USB branchés apparaîtront automatiquement dans /mnt/disks."
+  ok "Règle de montage USB activée (/mnt/disks)."
+
+  # Détecter et proposer de remonter les disques USB déjà branchés avant l'installation
+  handle_already_mounted_usb "$uuid_filter"
   return 0
 }
 
@@ -203,6 +446,72 @@ do_update() {
   printf "============================================================\n\n"
 }
 
+# --- Désinstallation propre (ne touche jamais aux rushes) ---------------------
+do_uninstall() {
+  printf "\n============================================================\n"
+  printf "   Désinstallation de Bivouac-DIT\n"
+  printf "   Vos dossiers et disques de rushes ne seront JAMAIS touchés.\n"
+  printf "============================================================\n\n"
+
+  if ! ask_yes_no "Confirmer la désinstallation de Bivouac-DIT ?" "N"; then
+    printf "Annulé.\n"
+    exit 0
+  fi
+
+  if command -v docker >/dev/null 2>&1; then
+    if [ -f "${INSTALL_DIR}/docker-compose.yml" ]; then
+      info "Arrêt et suppression du conteneur..."
+      (cd "$INSTALL_DIR" && docker compose down) || true
+    elif docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx 'bivouac-dit'; then
+      info "Arrêt et suppression du conteneur..."
+      docker rm -f bivouac-dit >/dev/null || true
+    fi
+  fi
+
+  if [ -f "$UDEV_RULE_DEST" ]; then
+    info "Retrait de la règle de montage USB..."
+    rm -f "$UDEV_RULE_DEST"
+    if command -v udevadm >/dev/null 2>&1; then
+      udevadm control --reload || true
+    fi
+    ok "Règle USB retirée (vos disques USB reviennent au comportement normal au prochain branchement)."
+  fi
+
+  if command -v docker >/dev/null 2>&1; then
+    local vol_name
+    vol_name="$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E '(^|_)bivouac-appdata$' | head -n 1 || true)"
+    if [ -n "$vol_name" ] || [ -d "$INSTALL_DIR" ]; then
+      if ask_yes_no "Supprimer aussi la base de réglages (${vol_name:-appdata}) et ${INSTALL_DIR}/docker-compose.yml ? (Vos rushes restent intacts)" "N"; then
+        if [ -n "$vol_name" ]; then
+          docker volume rm "$vol_name" >/dev/null 2>&1 || true
+        fi
+        # Jamais de suppression récursive : le dossier peut contenir des rushes (ex. ~/bivouac/rushes).
+        rm -f "${INSTALL_DIR}/docker-compose.yml"
+        rmdir "$INSTALL_DIR" 2>/dev/null || true
+        if [ -d "$INSTALL_DIR" ]; then
+          ok "Réglages supprimés. ${INSTALL_DIR} contient d'autres fichiers : il est conservé."
+        else
+          ok "Réglages et dossier de configuration supprimés."
+        fi
+      else
+        ok "Réglages conservés."
+      fi
+    fi
+
+    if docker images -q ghcr.io/remichapeaublanc/bivouac-dit 2>/dev/null | grep -q .; then
+      if ask_yes_no "Supprimer aussi l'image Docker téléchargée ?" "O"; then
+        docker rmi ghcr.io/remichapeaublanc/bivouac-dit:latest >/dev/null 2>&1 || true
+        ok "Image Docker supprimée."
+      fi
+    fi
+  fi
+
+  printf "\n============================================================\n"
+  ok "Bivouac-DIT est désinstallé. Vos rushes sont intacts."
+  printf "   (Docker n'est pas désinstallé au cas où d'autres logiciels l'utilisent.)\n"
+  printf "============================================================\n\n"
+}
+
 # --- Installation guidée ------------------------------------------------------
 do_install() {
   printf "\n============================================================\n"
@@ -215,13 +524,15 @@ do_install() {
     info "Une installation existe déjà dans ${INSTALL_DIR}."
     printf "  1) Mettre à jour Bivouac-DIT (recommandé — garde vos réglages)\n"
     printf "  2) Reconfigurer l'installation\n"
-    printf "  3) Annuler\n"
+    printf "  3) Désinstaller Bivouac-DIT\n"
+    printf "  4) Annuler\n"
     local choice
     choice="$(ask "Votre choix [1] : ")"
     choice="${choice:-1}"
     case "$choice" in
       1) do_update; exit 0 ;;
       2) ;;
+      3) do_uninstall; exit 0 ;;
       *) printf "Annulé.\n"; exit 0 ;;
     esac
   fi
@@ -244,7 +555,6 @@ do_install() {
     *)
       while true; do
         rushes_path="$(ask "Chemin complet du dossier des rushes (ex. /mnt/disque/rushes) : ")"
-        # Retirer un éventuel slash final
         rushes_path="${rushes_path%/}"
         if [[ "$rushes_path" != /* ]]; then
           err "Le chemin doit commencer par / (exemple : /mnt/disque/rushes)."
@@ -374,11 +684,12 @@ EOF
     printf "     (Si le disque est formaté en ext4 : sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE)\n"
   fi
   printf "\nDossier d'installation : %s\n" "$INSTALL_DIR"
-  printf "Mettre à jour plus tard : curl -fsSL %s/install.sh | sudo bash -s -- --update\n\n" "$RAW_BASE"
+  printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"
+  printf "Désinstaller  : curl -fsSL %s/install.sh | sudo bash -s -- --uninstall\n\n" "$RAW_BASE"
 }
 
-if [ "$MODE" = "update" ]; then
-  do_update
-else
-  do_install
-fi
+case "$MODE" in
+  update)    do_update ;;
+  uninstall) do_uninstall ;;
+  *)         do_install ;;
+esac

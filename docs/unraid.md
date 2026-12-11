@@ -48,10 +48,10 @@ curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.xml h
 <details>
 <summary><strong>Disque USB arraché sans « Unmount » : il affiche « Reboot » ? (1 commande)</strong></summary>
 
-1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez (remplacez `HDD-3To` par le nom du disque affiché dans **Unassigned Devices**) :
+1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez (remplacez `NOM-DU-DISQUE` par le nom du disque affiché dans **Unassigned Devices**) :
 
 ```bash
-umount /mnt/disks/HDD-3To
+umount /mnt/disks/NOM-DU-DISQUE
 ```
 
 2. **MAIN › Unassigned Devices** : le disque se remonte seul (**Automount**) ; sinon cliquez **Mount**.
@@ -78,6 +78,15 @@ umount /mnt/disks/HDD-3To
    - **Données / Data** : Container `/appdata` → Host `/mnt/user/appdata/bivouac-dit` *(vide)*
    - **Rushes** : Container `/main` → Host `/mnt/user/rushes` *(votre partage)*
 4. **Apply** › **Done** › [2. Premier démarrage](#2-premier-démarrage).
+
+</details>
+
+<details>
+<summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
+
+1. Onglet **DOCKER** › icône `bivouac-dit` › **Stop**, puis **Remove** *(cochez « Also remove image » si souhaité)*.
+2. *(Optionnel, pour effacer aussi les réglages)* : supprimez le dossier `/mnt/user/appdata/bivouac-dit`.
+3. Votre partage de rushes (`/mnt/user/rushes`) reste intact.
 
 </details>
 

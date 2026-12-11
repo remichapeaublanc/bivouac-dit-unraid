@@ -3,17 +3,22 @@
 **Bivouac-DIT** décharge les cartes caméra d'un tournage sur un serveur, fait les copies et les prouve.
 *Bivouac-DIT offloads camera cards to a server, makes copies and proves them.*
 
-Deux éléments : **un serveur** (ci-dessous) + **l'appli sur les postes Mac**. Internet ne sert qu'au téléchargement ; sur tournage, tout fonctionne en réseau local.
+## Ce qu'il vous faut
+
+- **Une machine serveur** : idéalement dédiée (Unraid, NAS Synology, Raspberry Pi / mini-PC Linux), ou un PC personnel pour tester.
+- **Un gros disque dédié aux rushes** (jamais la carte SD ni le disque système).
+- **Internet pour l'installation uniquement** : sur tournage, tout fonctionne hors-ligne en réseau local.
+- **Un poste Mac** pour l'application de décharge (à installer après le serveur).
 
 ## Choisissez votre serveur
 
-| Machine | Guide |
-|---|---|
-| **Unraid** *(Recommandé)* | [**Installer sur Unraid →**](docs/unraid.md) |
-| **Linux ou Raspberry Pi** | [**Installer sur Linux / Raspberry Pi →**](docs/linux.md) |
-| **Synology (DSM 7.2+)** | [**Installer sur Synology →**](docs/synology.md) |
-| **Mac ou Windows** *(test / petit tournage)* | [**Installer sur Mac / Windows →**](docs/mac-windows.md) |
-| **Autre NAS / Docker / VM** *(TrueNAS, OMV, Portainer…)* | [**Installer sur une autre machine →**](docs/autre-machine.md) |
+| Machine | Usage | Guide |
+|---|---|---|
+| **Unraid** *(Recommandé)* | Serveur dédié tournage | [**Installer sur Unraid →**](docs/unraid.md) |
+| **Linux ou Raspberry Pi** | Serveur dédié ou PC Linux | [**Installer sur Linux / Raspberry Pi →**](docs/linux.md) |
+| **Synology (DSM 7.2+)** | NAS dédié tournage | [**Installer sur Synology →**](docs/synology.md) |
+| **Mac ou Windows** | Test ou petit tournage | [**Installer sur Mac / Windows →**](docs/mac-windows.md) |
+| **Autre NAS / Docker / VM** *(TrueNAS, OMV, Portainer…)* | Serveur dédié | [**Installer sur une autre machine →**](docs/autre-machine.md) |
 
 ## Suite & aide
 
