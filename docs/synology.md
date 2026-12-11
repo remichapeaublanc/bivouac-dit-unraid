@@ -82,6 +82,8 @@ Dans **Projet** › `bivouac-dit` › onglet **YAML**, ajoutez cette ligne juste
 2. **Image** › sélectionnez `ghcr.io/remichapeaublanc/bivouac-dit` › **Supprimer**.
 3. Supprimez le dossier `/docker/bivouac-dit` si souhaité. Votre dossier partagé de rushes reste intact.
 
+*(Les réglages restent dans le volume Docker `bivouac-appdata` : une réinstallation les retrouve.)*
+
 </details>
 
 Un souci ? → [Dépannage](depannage.md)

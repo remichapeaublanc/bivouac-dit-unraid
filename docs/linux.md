@@ -42,6 +42,8 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE
 ```
 
+- **Nouveau disque USB sur un PC personnel** : relancez la commande d'installation › **Reconfigurer**, puis indiquez tous vos disques.
+
 <details>
 <summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
 

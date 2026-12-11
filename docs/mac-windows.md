@@ -92,7 +92,7 @@ D=~/bivouac-sauvegarde-$(date +%F) && mkdir -p "$D" && docker run --rm --volume 
 <summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
 
 1. Dans le dossier `bivouac`, lancez `docker compose down` *(ou `docker compose down -v` pour effacer aussi les réglages)*.
-2. Supprimez le dossier `bivouac` et l'image dans Docker Desktop si souhaité.
+2. Supprimez le fichier `docker-compose.yml` du dossier `bivouac`, et l'image dans Docker Desktop si souhaité.
 3. Vos rushes sur le disque externe restent intacts.
 
 </details>

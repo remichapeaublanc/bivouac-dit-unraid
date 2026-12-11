@@ -48,10 +48,10 @@ curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.xml h
 <details>
 <summary><strong>Disque USB arraché sans « Unmount » : il affiche « Reboot » ? (1 commande)</strong></summary>
 
-1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez (remplacez `HDD-3To` par le nom du disque affiché dans **Unassigned Devices**) :
+1. Cliquez l'icône terminal **`>_`** en haut à droite d'Unraid et collez (remplacez `NOM-DU-DISQUE` par le nom du disque affiché dans **Unassigned Devices**) :
 
 ```bash
-umount /mnt/disks/HDD-3To
+umount /mnt/disks/NOM-DU-DISQUE
 ```
 
 2. **MAIN › Unassigned Devices** : le disque se remonte seul (**Automount**) ; sinon cliquez **Mount**.

@@ -198,7 +198,7 @@ list_usb_partitions() {
   command -v lsblk >/dev/null 2>&1 || return 0
   command -v udevadm >/dev/null 2>&1 || return 0
 
-  local dev props bus usage label uuid fstype size mp
+  local dev props bus usage label parttype uuid fstype size mp
   while IFS= read -r dev; do
     [ -b "$dev" ] || continue
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
@@ -209,6 +209,11 @@ list_usb_partitions() {
     label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
     case "$label" in
       rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) continue ;;
+    esac
+    # Partitions système (EFI, démarrage), exclues comme dans 99-bivouac-disques.rules
+    parttype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_PART_ENTRY_TYPE"{print $2; exit}')"
+    case "$parttype" in
+      c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) continue ;;
     esac
 
     uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
@@ -227,18 +232,21 @@ list_usb_partitions() {
 
 # --- Remontage des disques USB déjà montés ailleurs que /mnt/disks ------------
 handle_already_mounted_usb() {
-  local uuid_filter="${1:-}" # vide = tous les disques USB, sinon regex UUID1|UUID2
+  local uuid_filter="${1:-}" # vide = tous les disques USB, sinon UUID1|UUID2
   local dev uuid label fstype size mp name new_mp
 
-  while IFS='|' read -r dev uuid label fstype size mp; do
+  # La liste arrive sur le canal 3 : les questions posées dans la boucle ne peuvent pas la consommer.
+  while IFS='|' read -r -u 3 dev uuid label fstype size mp; do
     [ -n "$dev" ] || continue
     [ -n "$mp" ] || continue
     [[ "$mp" == /mnt/disks/* ]] && continue
 
     if [ -n "$uuid_filter" ]; then
-      if [[ ! "$uuid" =~ ^(${uuid_filter})$ ]]; then
-        continue
-      fi
+      # Comparaison exacte (pas d'expression régulière : un « . » ne doit jamais servir de joker)
+      case "|${uuid_filter}|" in
+        *"|${uuid}|"*) ;;
+        *) continue ;;
+      esac
     fi
 
     name="${label:-${uuid:-$dev}}"
@@ -268,7 +276,7 @@ handle_already_mounted_usb() {
     else
       printf "  Pensez à l'éjecter depuis le bureau, le débrancher 3 secondes puis le rebrancher.\n"
     fi
-  done < <(list_usb_partitions)
+  done 3< <(list_usb_partitions)
 
   return 0
 }
@@ -289,8 +297,14 @@ install_udev_usb() {
     printf "  2) PC personnel — uniquement le(s) disque(s) USB choisi(s) maintenant\n"
     printf "     (vos autres clés et disques USB gardent leur comportement normal)\n"
     local usb_mode
-    usb_mode="$(ask "Votre choix [2] : ")"
-    usb_mode="${usb_mode:-2}"
+    while true; do
+      usb_mode="$(ask "Votre choix [2] : ")"
+      usb_mode="${usb_mode:-2}"
+      case "$usb_mode" in
+        1|2) break ;;
+        *) err "Tapez 1 ou 2." ;;
+      esac
+    done
 
     if [ "$usb_mode" = "2" ]; then
       while true; do
@@ -467,10 +481,18 @@ do_uninstall() {
     local vol_name
     vol_name="$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E '(^|_)bivouac-appdata$' | head -n 1 || true)"
     if [ -n "$vol_name" ] || [ -d "$INSTALL_DIR" ]; then
-      if ask_yes_no "Supprimer aussi la base de réglages (${vol_name:-appdata}) et ${INSTALL_DIR} ? (Vos rushes restent intacts)" "N"; then
-        [ -n "$vol_name" ] && docker volume rm "$vol_name" >/dev/null 2>&1 || true
-        [ -d "$INSTALL_DIR" ] && rm -rf "$INSTALL_DIR"
-        ok "Réglages et dossier de configuration supprimés."
+      if ask_yes_no "Supprimer aussi la base de réglages (${vol_name:-appdata}) et ${INSTALL_DIR}/docker-compose.yml ? (Vos rushes restent intacts)" "N"; then
+        if [ -n "$vol_name" ]; then
+          docker volume rm "$vol_name" >/dev/null 2>&1 || true
+        fi
+        # Jamais de suppression récursive : le dossier peut contenir des rushes (ex. ~/bivouac/rushes).
+        rm -f "${INSTALL_DIR}/docker-compose.yml"
+        rmdir "$INSTALL_DIR" 2>/dev/null || true
+        if [ -d "$INSTALL_DIR" ]; then
+          ok "Réglages supprimés. ${INSTALL_DIR} contient d'autres fichiers : il est conservé."
+        else
+          ok "Réglages et dossier de configuration supprimés."
+        fi
       else
         ok "Réglages conservés."
       fi

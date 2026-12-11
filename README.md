@@ -6,7 +6,7 @@
 ## Ce qu'il vous faut
 
 - **Une machine serveur** : idéalement dédiée (Unraid, NAS Synology, Raspberry Pi / mini-PC Linux), ou un PC personnel pour tester.
-- **Un gros disque dédié aux rushes** (jamais la carte SD, la clé USB système ni le disque interne d'un ordinateur).
+- **Un gros disque dédié aux rushes** (jamais la carte SD ni le disque système).
 - **Internet pour l'installation uniquement** : sur tournage, tout fonctionne hors-ligne en réseau local.
 - **Un poste Mac** pour l'application de décharge (à installer après le serveur).
 
