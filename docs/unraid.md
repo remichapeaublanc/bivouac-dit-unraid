@@ -81,4 +81,13 @@ umount /mnt/disks/HDD-3To
 
 </details>
 
+<details>
+<summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
+
+1. Onglet **DOCKER** › icône `bivouac-dit` › **Stop**, puis **Remove** *(cochez « Also remove image » si souhaité)*.
+2. *(Optionnel, pour effacer aussi les réglages)* : supprimez le dossier `/mnt/user/appdata/bivouac-dit`.
+3. Votre partage de rushes (`/mnt/user/rushes`) reste intact.
+
+</details>
+
 Un souci ? → [Dépannage](depannage.md)

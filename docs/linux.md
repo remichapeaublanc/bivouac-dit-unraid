@@ -2,7 +2,7 @@
 
 [← Accueil](../README.md)
 
-Compatible Debian, Ubuntu, Raspberry Pi OS et la plupart des Linux 64 bits (Intel/AMD ou ARM).
+Compatible Debian, Ubuntu, Linux Mint, Raspberry Pi OS et la plupart des Linux 64 bits (Intel/AMD ou ARM).
 
 ## Prérequis
 
@@ -10,13 +10,13 @@ Compatible Debian, Ubuntu, Raspberry Pi OS et la plupart des Linux 64 bits (Inte
 
 ## 1. Installer (1 commande guidée)
 
-Collez dans le terminal et répondez aux 3 questions :
+Collez dans le terminal et suivez les questions :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
 ```
 
-*(Installe Docker si besoin, configure le dossier rushes, les droits et le montage auto des disques USB, puis affiche l'adresse à ouvrir.)*
+*(Installe Docker si besoin, configure le dossier rushes, les droits et le montage USB, puis affiche l'adresse à ouvrir. Sur un PC Linux de bureau, l'assistant propose de limiter la règle USB au seul disque choisi pour ne pas gêner vos autres clés USB.)*
 
 ## 2. Premier démarrage
 
@@ -41,6 +41,19 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 ```bash
 sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE
 ```
+
+<details>
+<summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
+
+1. Lancez la commande de désinstallation (supprime le conteneur et retire la règle USB pour rétablir le montage habituel du bureau) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --uninstall
+```
+
+2. L'assistant vous demande si vous souhaitez aussi supprimer les réglages (`bivouac-appdata`) et l'image Docker. Vos rushes restent intacts.
+
+</details>
 
 ## Sans script
 
