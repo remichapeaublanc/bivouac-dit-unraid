@@ -51,11 +51,27 @@ Vos réglages et votre base sont dans un volume Docker séparé (`bivouac-appdat
 1. **Projet** › `bivouac-dit` › **Action** › **Arrêter**.
 2. **Action** › **Créer** *(télécharge la dernière version et redémarre le serveur)*.
 
-Installé avant la version 0.19.56 : **Projet** › `bivouac-dit` › **Modifier**, ajoutez sous la ligne `image:` la ligne ci-dessous (même décalage), puis **Enregistrer**.
+<details>
+<summary>Installé avant la version 0.19.56 ? À faire une seule fois</summary>
+
+1. **Projet** › `bivouac-dit` › **Action** › **Arrêter**.
+2. **Modifier** : le fichier du projet s'affiche.
+3. Cliquez à la fin de la ligne `image: ghcr.io/remichapeaublanc/bivouac-dit:latest`, appuyez sur **Entrée**, puis collez la ligne ci-dessous (bouton Copier à droite du cadre) :
 
 ```yaml
     pull_policy: always
 ```
+
+4. Vérifiez : les deux lignes commencent exactement au même endroit, sans aucun autre signe :
+
+```yaml
+    image: ghcr.io/remichapeaublanc/bivouac-dit:latest
+    pull_policy: always
+```
+
+5. **Enregistrer** : le projet est recréé avec la dernière version. La page web affiche le nouveau numéro en bas.
+
+</details>
 
 </details>
 
