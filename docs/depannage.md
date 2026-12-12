@@ -36,7 +36,7 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 ## Ancienne installation (avant la 0.19.34)
 
 <details>
-<summary><strong>Message : « Ancienne installation : le dossier de réglages ou un dossier monté vient d'une version d'avant »</strong></summary>
+<summary><strong>Message : « L'installation vient d'une ancienne version »</strong></summary>
 
 Les dossiers du conteneur ont été renommés en `0.19.34` (`/appdata`, `/main`, `/disks`, `/shares`). La base n'est pas reprise automatiquement ; **vos rushes ne changent pas**.
 
