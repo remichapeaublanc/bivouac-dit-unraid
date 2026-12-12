@@ -118,6 +118,24 @@ is_desktop_linux() {
   return 1
 }
 
+# --- Compte et dossier des disques USB (D-9.83) -------------------------------
+# PC avec bureau : le bureau range les disques USB (/media/<compte> ou /run/media/<compte>) et l'utilisateur en reste
+# maître. Bivouac-DIT les lit là, avec le compte de l'utilisateur. Sans bureau : règle udev, /mnt/disks, compte de l'image.
+DESKTOP_DISKS="no"
+RUN_UID="65532"
+RUN_GID="100"
+DISKS_DIR="/mnt/disks"
+if [ "$TARGET_USER" != "root" ] && is_desktop_linux && command -v udisksctl >/dev/null 2>&1; then
+  DESKTOP_DISKS="yes"
+  RUN_UID="$(id -u "$TARGET_USER")"
+  RUN_GID="$(id -g "$TARGET_USER")"
+  if [ ! -d "/run/media/${TARGET_USER}" ] && command -v apt-get >/dev/null 2>&1; then
+    DISKS_DIR="/media/${TARGET_USER}"
+  else
+    DISKS_DIR="/run/media/${TARGET_USER}"
+  fi
+fi
+
 # --- Vérification / installation de Docker + Compose v2 -----------------------
 install_docker_ubuntu_derivative() {
   local codename="$1"
@@ -230,10 +248,95 @@ list_usb_partitions() {
   done < <(lsblk -rnpo NAME,TYPE 2>/dev/null | awk '$2=="part" || $2=="disk" {print $1}')
 }
 
-# --- Remontage des disques USB déjà montés ailleurs que /mnt/disks ------------
+# --- Attente d'un disque (Linux le vérifie avant de le monter : 11 s pour 8 To) ----
+# wait_for_disk <périphérique> <nom> <dossier attendu> : 0 dès que le disque y est monté, 1 après 30 secondes.
+wait_for_disk() {
+  local dev="$1" name="$2" dir="$3" mp="" try
+  printf "  Vérification du disque %s…\n" "$name"
+  for try in {1..30}; do
+    mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
+    if [[ "$mp" == "$dir"/* ]]; then
+      ok "${name} est maintenant prêt pour Bivouac."
+      return 0
+    fi
+    # PC avec bureau : si le bureau ne l'a pas encore rangé, on le lui demande au nom de l'utilisateur.
+    if [ "$DESKTOP_DISKS" = "yes" ] && [ -z "$mp" ] && [ "$try" -ge 3 ]; then
+      runuser -u "$TARGET_USER" -- udisksctl mount -b "$dev" --no-user-interaction >/dev/null 2>&1 || true
+    fi
+    sleep 1
+  done
+  warn "Débranchez ${name} 3 secondes puis rebranchez-le."
+  return 1
+}
+
+# --- Retrait de la règle udev : les disques de /mnt/disks sont démontés et rendus ---
+# Affiche une ligne par disque démonté : périphérique|nom. Un disque occupé reste monté (code de retour 1).
+remove_udev_rule() {
+  local dev uuid label fstype size mp busy=0
+  rm -f "$UDEV_RULE_DEST"
+  command -v udevadm >/dev/null 2>&1 || return 0
+  udevadm control --reload >/dev/null 2>&1 || true
+  while IFS='|' read -r -u 3 dev uuid label fstype size mp; do
+    [[ "$mp" == /mnt/disks/* ]] || continue
+    if umount "$dev" >/dev/null 2>&1; then
+      rmdir "$(printf '%b' "$mp")" 2>/dev/null || true
+      # « change » : le système oublie la consigne qui cachait ce disque au bureau.
+      udevadm trigger --action=change "$dev" >/dev/null 2>&1 || true
+      printf '%s|%s\n' "$dev" "${label:-${uuid:-$dev}}"
+    else
+      busy=1
+    fi
+  done 3< <(list_usb_partitions)
+  udevadm settle --timeout=10 >/dev/null 2>&1 || true
+  rmdir /mnt/disks 2>/dev/null || true
+  return "$busy"
+}
+
+# --- PC avec bureau : reprendre une installation qui réservait les disques ----
+# Les fichiers écrits par Bivouac (compte 65532) passent au compte de l'utilisateur ; leur contenu n'est jamais touché.
+give_to_user() {
+  chown -R --from=65532 "${RUN_UID}:${RUN_GID}" "$1/" 2>/dev/null || true
+}
+
+# À chaque mise à jour : un disque ext4 absent la fois d'avant retrouve aussi le bon compte (exFAT, FAT et NTFS n'en ont pas).
+give_present_disks_to_user() {
+  local fstype mp
+  while IFS='|' read -r -u 3 _ _ _ fstype _ mp; do
+    case "$fstype" in exfat|vfat|ntfs) continue ;; esac
+    if [[ "$mp" == "$DISKS_DIR"/* ]]; then
+      give_to_user "$(printf '%b' "$mp")"
+    fi
+  done 3< <(list_usb_partitions)
+}
+
+use_desktop_disks() {
+  mkdir -p "$DISKS_DIR"
+  [ -f "$UDEV_RULE_DEST" ] || return 0
+  local dev name released mp
+  released="$(remove_udev_rule || true)"
+  while IFS='|' read -r -u 3 dev name; do
+    [ -n "$dev" ] || continue
+    wait_for_disk "$dev" "$name" "$DISKS_DIR" || true
+  done 3<<< "$released"
+  # Un disque occupé est resté dans /mnt/disks : le bureau le reprendra au prochain branchement.
+  while IFS='|' read -r -u 3 dev _ name _ _ mp; do
+    if [[ "$mp" == /mnt/disks/* ]]; then
+      warn "Débranchez ${name:-$dev} 3 secondes puis rebranchez-le."
+    fi
+  done 3< <(list_usb_partitions)
+  return 0
+}
+
+# La base de réglages (volume Docker) doit appartenir au compte qui fait tourner Bivouac-DIT.
+own_appdata() {
+  local data
+  data="$(docker volume inspect -f '{{.Mountpoint}}' bivouac-dit_bivouac-appdata)"
+  chown -R "${RUN_UID}:${RUN_GID}" "$data"
+}
+
+# --- Remontage des disques USB déjà montés ailleurs que /mnt/disks (sans bureau) ---
 handle_already_mounted_usb() {
-  local uuid_filter="${1:-}" # vide = tous les disques USB, sinon UUID1|UUID2
-  local dev uuid label fstype size mp name new_mp
+  local dev uuid label fstype size mp name
 
   # La liste arrive sur le canal 3 : les questions posées dans la boucle ne peuvent pas la consommer.
   while IFS='|' read -r -u 3 dev uuid label fstype size mp; do
@@ -241,134 +344,30 @@ handle_already_mounted_usb() {
     [ -n "$mp" ] || continue
     [[ "$mp" == /mnt/disks/* ]] && continue
 
-    if [ -n "$uuid_filter" ]; then
-      # Comparaison exacte (pas d'expression régulière : un « . » ne doit jamais servir de joker)
-      case "|${uuid_filter}|" in
-        *"|${uuid}|"*) ;;
-        *) continue ;;
-      esac
-    fi
-
     name="${label:-${uuid:-$dev}}"
     warn "Disque USB déjà monté ailleurs : ${name} (${mp})."
     printf "  Tant qu'il reste monté dans %s, Bivouac-DIT ne peut pas le voir.\n" "$mp"
     if ask_yes_no "Le démonter et le remonter dans /mnt/disks maintenant ?" "O"; then
-      local unmounted="no"
-      if command -v udisksctl >/dev/null 2>&1 && udisksctl unmount -b "$dev" >/dev/null 2>&1; then
-        unmounted="yes"
-      elif umount "$dev" >/dev/null 2>&1; then
-        unmounted="yes"
-      fi
-
-      if [ "$unmounted" = "yes" ]; then
+      if umount "$dev" >/dev/null 2>&1; then
         udevadm trigger --action=add "$dev" >/dev/null 2>&1 || true
-        sleep 2
-        new_mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
-        if [[ "$new_mp" == /mnt/disks/* ]]; then
-          ok "${name} est maintenant monté dans ${new_mp}."
-        else
-          warn "Débranchez ${name} 3 secondes puis rebranchez-le pour qu'il apparaisse dans /mnt/disks."
-        fi
+        wait_for_disk "$dev" "$name" /mnt/disks || true
       else
         warn "Impossible de démonter ${name} (un fichier est peut-être ouvert)."
-        printf "  Éjectez-le depuis le bureau, débranchez-le 3 secondes puis rebranchez-le.\n"
+        printf "  Débranchez-le 3 secondes puis rebranchez-le.\n"
       fi
     else
-      printf "  Pensez à l'éjecter depuis le bureau, le débrancher 3 secondes puis le rebrancher.\n"
+      printf "  Pensez à le débrancher 3 secondes puis le rebrancher.\n"
     fi
   done 3< <(list_usb_partitions)
 
   return 0
 }
 
-# --- Installation de la règle udev pour les disques USB -----------------------
+# --- Installation de la règle udev pour les disques USB (machine sans bureau) -
 install_udev_usb() {
   if ! command -v udevadm >/dev/null 2>&1 || ! command -v systemd-mount >/dev/null 2>&1; then
     warn "systemd-mount ou udevadm est absent sur ce système : montage USB automatique ignoré."
     return 1
-  fi
-
-  local uuid_filter=""
-
-  if is_desktop_linux; then
-    info "PC Linux avec bureau détecté : comment gérer les disques USB ?"
-    printf "  1) Serveur dédié tournage — tous les disques USB vont dans Bivouac\n"
-    printf "     (ils n'apparaîtront plus dans le gestionnaire de fichiers du bureau)\n"
-    printf "  2) PC personnel — uniquement le(s) disque(s) USB choisi(s) maintenant\n"
-    printf "     (vos autres clés et disques USB gardent leur comportement normal)\n"
-    local usb_mode
-    while true; do
-      usb_mode="$(ask "Votre choix [2] : ")"
-      usb_mode="${usb_mode:-2}"
-      case "$usb_mode" in
-        1|2) break ;;
-        *) err "Tapez 1 ou 2." ;;
-      esac
-    done
-
-    if [ "$usb_mode" = "2" ]; then
-      while true; do
-        local -a devs=() uuids=() labels=() fstypes=() sizes=() mps=()
-        local dev uuid label fstype size mp
-        while IFS='|' read -r dev uuid label fstype size mp; do
-          [ -n "$dev" ] && [ -n "$uuid" ] || continue
-          devs+=("$dev")
-          uuids+=("$uuid")
-          labels+=("${label:-sans-nom}")
-          fstypes+=("${fstype:-?}")
-          sizes+=("$size")
-          mps+=("$mp")
-        done < <(list_usb_partitions)
-
-        if [ "${#uuids[@]}" -eq 0 ]; then
-          warn "Aucun disque USB détecté pour l'instant."
-          local retry
-          retry="$(ask "Branchez votre disque de rushes puis appuyez sur Entrée (ou tapez 'tous') : ")"
-          if [ "$retry" = "tous" ]; then
-            uuid_filter=""
-            break
-          fi
-          sleep 2
-          continue
-        fi
-
-        printf "\nDisques USB détectés :\n"
-        local i
-        for i in "${!uuids[@]}"; do
-          local status=""
-          [ -n "${mps[$i]}" ] && status=" [monté sur ${mps[$i]}]"
-          printf "  %d) %s — %s (%s)%s\n" "$((i + 1))" "${labels[$i]}" "${sizes[$i]}" "${fstypes[$i]}" "$status"
-        done
-
-        local sel
-        sel="$(ask "Numéro(s) à réserver à Bivouac (ex. 1 ou 1,2 — ou 'tous') : ")"
-        if [ "$sel" = "tous" ]; then
-          uuid_filter=""
-          break
-        fi
-
-        local selected_uuids="" token idx chosen_uuid
-        local -a tokens=()
-        IFS=',' read -r -a tokens <<< "$sel"
-        for token in "${tokens[@]}"; do
-          token="${token// /}"
-          if [[ "$token" =~ ^[0-9]+$ ]] && [ "$token" -ge 1 ] && [ "$token" -le "${#uuids[@]}" ]; then
-            idx=$((token - 1))
-            chosen_uuid="${uuids[$idx]}"
-            if [[ "$chosen_uuid" =~ ^[A-Za-z0-9._-]+$ ]]; then
-              selected_uuids="${selected_uuids:+${selected_uuids}|}${chosen_uuid}"
-            fi
-          fi
-        done
-
-        if [ -n "$selected_uuids" ]; then
-          uuid_filter="$selected_uuids"
-          ok "La règle USB sera limitée au(x) disque(s) sélectionné(s)."
-          break
-        fi
-        err "Choix invalide. Indiquez un numéro de la liste (ex. 1)."
-      done
-    fi
   fi
 
   info "Configuration du montage automatique des disques USB dans /mnt/disks..."
@@ -378,18 +377,7 @@ install_udev_usb() {
   tmp_rule="$(mktemp)"
   curl -fsSL -o "$tmp_rule" "${RAW_BASE}/99-bivouac-disques.rules"
 
-  if [ -n "$uuid_filter" ]; then
-    awk -v uf="$uuid_filter" '
-      { print }
-      /ENV\{ID_FS_USAGE\}!="filesystem"/ {
-        print ""
-        print "# Mode PC personnel : limité au(x) disque(s) sélectionné(s) lors de l'\''installation."
-        print "ENV{ID_FS_UUID}!=\"" uf "\", GOTO=\"bivouac_fin\""
-      }
-    ' "$tmp_rule" > "$UDEV_RULE_DEST"
-  else
-    cp "$tmp_rule" "$UDEV_RULE_DEST"
-  fi
+  cp "$tmp_rule" "$UDEV_RULE_DEST"
   rm -f "$tmp_rule"
   chmod 644 "$UDEV_RULE_DEST"
 
@@ -398,7 +386,7 @@ install_udev_usb() {
   ok "Règle de montage USB activée (/mnt/disks)."
 
   # Détecter et proposer de remonter les disques USB déjà branchés avant l'installation
-  handle_already_mounted_usb "$uuid_filter"
+  handle_already_mounted_usb
   return 0
 }
 
@@ -436,7 +424,27 @@ do_update() {
   fi
 
   info "Téléchargement de la dernière version..."
-  (cd "$INSTALL_DIR" && docker compose pull && docker compose up -d)
+  if ! (cd "$INSTALL_DIR" && docker compose pull); then
+    # Sans Internet : l'ancienne version repart.
+    (cd "$INSTALL_DIR" && docker compose up -d)
+    exit 1
+  fi
+
+  # PC avec bureau installé avant la 0.20.2 : les disques étaient réservés à Bivouac, on les rend au bureau.
+  if [ "$DESKTOP_DISKS" = "yes" ] && grep -qx '      - /mnt/disks:/disks:rslave' "${INSTALL_DIR}/docker-compose.yml"; then
+    (cd "$INSTALL_DIR" && docker compose down)
+    use_desktop_disks
+    local main_dir
+    main_dir="$(sed -nE 's|^      - "?([^"#]*):/main"?$|\1|p' "${INSTALL_DIR}/docker-compose.yml")"
+    [ -n "$main_dir" ] && give_to_user "$main_dir"
+    own_appdata
+    sed -i \
+      -e "s|^      - /mnt/disks:/disks:rslave\$|      - \"${DISKS_DIR}:/disks:rslave\"|" \
+      -e "s|^    container_name: bivouac-dit\$|&\n    user: \"${RUN_UID}:${RUN_GID}\"|" \
+      "${INSTALL_DIR}/docker-compose.yml"
+  fi
+  [ "$DESKTOP_DISKS" = "yes" ] && grep -q '^    user: ' "${INSTALL_DIR}/docker-compose.yml" && give_present_disks_to_user
+  (cd "$INSTALL_DIR" && docker compose up -d)
 
   local ip
   ip="$(detect_ip)"
@@ -470,11 +478,11 @@ do_uninstall() {
 
   if [ -f "$UDEV_RULE_DEST" ]; then
     info "Retrait de la règle de montage USB..."
-    rm -f "$UDEV_RULE_DEST"
-    if command -v udevadm >/dev/null 2>&1; then
-      udevadm control --reload || true
+    if remove_udev_rule >/dev/null; then
+      ok "Règle USB retirée (vos disques USB reviennent au comportement normal)."
+    else
+      ok "Règle USB retirée (vos disques USB reviennent au comportement normal au prochain branchement)."
     fi
-    ok "Règle USB retirée (vos disques USB reviennent au comportement normal au prochain branchement)."
   fi
 
   if command -v docker >/dev/null 2>&1; then
@@ -508,6 +516,7 @@ do_uninstall() {
 
   printf "\n============================================================\n"
   ok "Bivouac-DIT est désinstallé. Vos rushes sont intacts."
+  printf "   Une petite étiquette Bivouac (.bivouac-principal) reste sur le disque des rushes. Elle ne gêne rien.\n"
   printf "   (Docker n'est pas désinstallé au cas où d'autres logiciels l'utilisent.)\n"
   printf "============================================================\n\n"
 }
@@ -590,7 +599,8 @@ do_install() {
         fi
 
         mkdir -p "$rushes_path"
-        chown 65532:100 "$rushes_path"
+        # PC avec bureau : le compte du dossier change plus bas, une fois l'ancien serveur arrêté.
+        [ "$DESKTOP_DISKS" = "yes" ] || chown "${RUN_UID}:${RUN_GID}" "$rushes_path"
         ok "Dossier prêt et autorisé pour Bivouac-DIT : ${rushes_path}"
         break
       done
@@ -602,9 +612,22 @@ do_install() {
       ;;
   esac
 
-  # 2. Règle udev si USB activé
+  # 2. Disques USB : laissés au bureau s'il y en a un, sinon règle udev
   local mount_disks_in_compose="no"
-  if [ "$enable_usb" = "yes" ]; then
+  if [ "$DESKTOP_DISKS" = "yes" ]; then
+    if docker inspect bivouac-dit >/dev/null 2>&1; then
+      docker pull ghcr.io/remichapeaublanc/bivouac-dit:latest
+      docker stop -t 40 bivouac-dit >/dev/null
+      docker rm bivouac-dit >/dev/null
+    fi
+    if [ -n "$rushes_path" ]; then
+      give_to_user "$rushes_path"
+      chown "${RUN_UID}:${RUN_GID}" "$rushes_path"
+    fi
+    use_desktop_disks
+    give_present_disks_to_user
+    mount_disks_in_compose="$enable_usb"
+  elif [ "$enable_usb" = "yes" ]; then
     if install_udev_usb; then
       mount_disks_in_compose="yes"
     fi
@@ -623,6 +646,11 @@ services:
   bivouac-dit:
     image: ghcr.io/remichapeaublanc/bivouac-dit:latest
     container_name: bivouac-dit
+EOF
+    if [ "$DESKTOP_DISKS" = "yes" ]; then
+      printf '    user: "%s:%s"\n' "$RUN_UID" "$RUN_GID"
+    fi
+    cat <<'EOF'
     network_mode: host
     read_only: true
     cap_drop: [ALL]
@@ -641,7 +669,11 @@ EOF
       printf '      - "%s:/main"\n' "$rushes_path"
     fi
     if [ "$mount_disks_in_compose" = "yes" ]; then
-      printf '      - /mnt/disks:/disks:rslave\n'
+      if [ "$DESKTOP_DISKS" = "yes" ]; then
+        printf '      - "%s:/disks:rslave"\n' "$DISKS_DIR"
+      else
+        printf '      - /mnt/disks:/disks:rslave\n'
+      fi
     fi
     cat <<'EOF'
 
@@ -657,7 +689,9 @@ EOF
 
   # 4. Téléchargement et démarrage
   info "Téléchargement et démarrage de Bivouac-DIT..."
-  (cd "$INSTALL_DIR" && docker compose pull && docker compose up -d)
+  (cd "$INSTALL_DIR" && docker compose pull && docker compose create)
+  own_appdata
+  (cd "$INSTALL_DIR" && docker compose up -d)
 
   # 5. Vérification rapide
   sleep 2
@@ -681,7 +715,10 @@ EOF
     printf "  2. Dans l'assistant, sélectionnez /main comme dossier des rushes.\n"
   else
     printf "  2. Branchez votre disque USB puis choisissez-le dans l'assistant.\n"
-    printf "     (Si le disque est formaté en ext4 : sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE)\n"
+    printf "     (Si le disque est formaté en ext4 : sudo chown %s:%s %s/NOM-DU-DISQUE)\n" "$RUN_UID" "$RUN_GID" "$DISKS_DIR"
+    if [ "$DESKTOP_DISKS" = "yes" ]; then
+      printf "     Après un redémarrage, ouvrez votre session : vos disques USB reviennent à ce moment-là.\n"
+    fi
   fi
   printf "\nDossier d'installation : %s\n" "$INSTALL_DIR"
   printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"

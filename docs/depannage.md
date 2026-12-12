@@ -22,7 +22,8 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 
 ### Mon disque USB n'apparaît pas
 - **Unraid** : plugin **Unassigned Devices** installé + interrupteur **Automount** activé dans **MAIN**.
-- **Linux / Pi** : si le disque était déjà branché avant l'installation, éjectez-le depuis le bureau, débranchez-le 3 secondes puis rebranchez-le. Vérifiez aussi `- /mnt/disks:/disks:rslave` dans `docker-compose.yml` et la règle `udev` (fait automatiquement par `install.sh`). Si le disque est en **ext4** : `sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE`.
+- **PC Linux avec bureau** : ouvrez votre session et vérifiez que le disque apparaît dans votre gestionnaire de fichiers.
+- **Linux / Pi sans bureau** : débranchez le disque 3 secondes puis rebranchez-le. Vérifiez aussi `- /mnt/disks:/disks:rslave` dans `docker-compose.yml` et la règle `udev` (fait automatiquement par `install.sh`). Si le disque est en **ext4** : `sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE`.
 - **Synology** : ajoutez `- /volumeUSB1/usbshare:/disks` dans le YAML puis redémarrez le projet.
 - **Mac** : branchez le disque **avant** de démarrer le conteneur et déclarez-le dans `docker-compose.yml`.
 

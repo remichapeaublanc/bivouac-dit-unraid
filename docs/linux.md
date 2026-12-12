@@ -16,7 +16,7 @@ Collez dans le terminal et suivez les questions :
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
 ```
 
-*(Installe Docker si besoin, configure le dossier rushes, les droits et le montage USB, puis affiche l'adresse à ouvrir. Sur un PC Linux de bureau, l'assistant propose de limiter la règle USB au seul disque choisi pour ne pas gêner vos autres clés USB.)*
+*(Installe Docker si besoin, configure le dossier rushes, les droits et le montage USB, puis affiche l'adresse à ouvrir. Sur un PC avec bureau, vos disques USB restent à vous : vous les voyez, les utilisez et les éjectez comme avant.)*
 
 ## 2. Premier démarrage
 
@@ -36,24 +36,35 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --update
 ```
 
-- **Disque USB** : exFAT / FAT / NTFS fonctionnent dès le branchement. Pour un disque en **ext4**, la première fois uniquement :
+- **Disque USB** : exFAT / FAT / NTFS fonctionnent dès le branchement. Pour un disque en **ext4**, la première fois uniquement, sur un PC avec bureau :
+
+```bash
+sudo chown $(id -u):$(id -g) /media/$USER/NOM-DU-DISQUE
+```
+
+  Sur une machine sans bureau :
 
 ```bash
 sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE
 ```
 
-- **Nouveau disque USB sur un PC personnel** : relancez la commande d'installation › **Reconfigurer**, puis indiquez tous vos disques.
+- **PC avec bureau, après un redémarrage** : ouvrez votre session, vos disques USB reviennent à ce moment-là.
 
 <details>
 <summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>
 
-1. Lancez la commande de désinstallation (supprime le conteneur et retire la règle USB pour rétablir le montage habituel du bureau) :
+1. Lancez la commande de désinstallation (supprime le conteneur ; vos disques USB restent utilisables comme avant) :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --uninstall
 ```
 
 2. L'assistant vous demande si vous souhaitez aussi supprimer les réglages (`bivouac-appdata`) et l'image Docker. Vos rushes restent intacts.
+3. Docker reste installé. Si aucun autre logiciel ne s'en sert, vous pouvez le retirer (Ubuntu, Linux Mint, Debian, Raspberry Pi OS) :
+
+```bash
+sudo apt-get purge docker-ce docker-ce-cli docker-ce-rootless-extras containerd.io docker-buildx-plugin docker-compose-plugin
+```
 
 </details>
 
@@ -77,7 +88,7 @@ curl -fsSLO https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unrai
    - Disque interne : décommentez `# - /CHEMIN/DU/DOSSIER:/main` et mettez votre chemin.
    - Disques USB : décommentez `# - /mnt/disks:/disks:rslave`.
 
-4. **Montage auto USB** (optionnel) :
+4. **Montage auto USB** (machine sans bureau ; avec un bureau, préférez le script, qui laisse vos disques au bureau) :
 ```bash
 sudo mkdir -p /mnt/disks
 sudo curl -fsSL -o /etc/udev/rules.d/99-bivouac-disques.rules https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/99-bivouac-disques.rules
