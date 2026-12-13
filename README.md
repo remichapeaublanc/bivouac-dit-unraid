@@ -9,7 +9,7 @@
 - **Un gros disque dédié aux rushes** (jamais la carte SD ni le disque système).
 - **Au moins 500 Mo de mémoire vive (RAM) libres** sur le serveur, **1 Go ou plus** conseillé.
 - **Internet pour l'installation uniquement** : sur tournage, tout fonctionne hors-ligne en réseau local.
-- **Un poste Mac** pour l'application de décharge (à installer après le serveur).
+- **Un poste de décharge, Mac ou PC Linux**, pour l'application (à installer après le serveur).
 
 ## Choisissez votre serveur
 
@@ -24,7 +24,7 @@
 ## Suite & aide
 
 - [**Installer l'appli sur les postes Mac →**](docs/appli-mac.md)
-- [**Installer le poste Linux (terminal) →**](docs/poste-linux.md)
+- [**Installer l'appli sur les postes Linux →**](docs/poste-linux.md)
 - [**Dépannage & ancienne installation (< 0.19.34) →**](docs/depannage.md)
 
 <details>

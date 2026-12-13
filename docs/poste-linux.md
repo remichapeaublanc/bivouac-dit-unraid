@@ -1,19 +1,91 @@
-# Poste Linux (PC ou Raspberry Pi, dans un terminal)
+# Poste Linux (PC de décharge)
 
 [← Accueil](../README.md)
 
-À installer sur chaque PC Linux de décharge, une fois le serveur démarré. Le programme surveille les cartes branchées, les envoie au serveur et démonte chaque carte à la fin de sa copie.
+À installer sur chaque PC Linux qui décharge les cartes, une fois le serveur démarré. L'application **Bivouac-DIT** surveille les cartes branchées, les envoie au serveur et vous dit quand les retirer.
 
 *(Ce n'est pas le serveur : pour installer le serveur sur Linux, voir [Linux ou Raspberry Pi](linux.md).)*
 
 ## Prérequis
 
 - Le serveur est démarré et vous connaissez son **code DIT** ou son **code administrateur**.
+- Un PC avec **Linux Mint 22**, **Ubuntu 24.04** ou plus récent, avec son bureau.
+- Le PC et le serveur sont sur le même réseau.
+
+## 1. Télécharger l'application
+
+Ouvrez la [page de la dernière version](https://github.com/remichapeaublanc/bivouac-dit-unraid/releases/latest), puis, sous **Assets**, cliquez le fichier qui correspond à votre PC :
+
+| Votre PC | Fichier à prendre |
+|---|---|
+| **PC Intel ou AMD** (presque tous les PC) | celui qui finit par **`_amd64.deb`** |
+| PC **ARM** | celui qui finit par **`_arm64.deb`** |
+
+*Les autres fichiers de la page servent au Mac, à Windows ou au poste en terminal : ignorez-les.*
+
+<details>
+<summary>Je ne sais pas si mon PC est Intel/AMD ou ARM</summary>
+
+Dans un terminal, tapez :
+
+```bash
+uname -m
+```
+
+`x86_64` : PC Intel ou AMD. `aarch64` : ARM.
+
+</details>
+
+## 2. Installer
+
+Ouvrez un terminal et collez :
+
+```bash
+cd "$(xdg-user-dir DOWNLOAD)"
+sudo apt install "./$(ls -t bivouac-dit_*.deb | head -n 1)"
+```
+
+Tapez le mot de passe de votre compte, puis **Entrée**.
+
+## 3. Relier le poste au serveur
+
+1. Ouvrez le menu des applications et lancez **Bivouac-DIT**.
+2. Cliquez votre serveur dans **Serveurs trouvés sur le réseau**.
+3. Choisissez le **Rôle**, tapez le **Code du rôle** et le **Nom du poste**, puis cliquez **Ajouter ce poste**.
+
+## Premier démarrage et résultat visible
+
+1. Sur la page web du serveur, **Réglages › Postes de déchargement** : votre PC apparaît dans la liste des postes.
+2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
+3. Retirez la carte quand la fenêtre de l'application dit que vous pouvez le faire.
+
+<details>
+<summary>Plan B</summary>
+
+- **Le serveur n'apparaît pas** : cliquez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes de déchargement**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
+- **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 3 avec le code du DIT ou de l'administrateur.
+- **Mettre à jour** : refaites les étapes 1 et 2 avec le nouveau fichier.
+- **Désinstaller** : retirez le poste dans **Réglages › Postes de déchargement**, puis dans un terminal :
+
+  ```bash
+  sudo apt remove bivouac-dit
+  ```
+
+</details>
+
+<details>
+<summary>Raspberry Pi OS, Debian 12 ou PC sans bureau : le poste en terminal</summary>
+
+L'application avec fenêtre demande Linux Mint 22, Ubuntu 24.04 ou plus récent. Ailleurs, utilisez le programme en terminal.
+
+### Prérequis
+
+- Le serveur est démarré et vous connaissez son **code DIT** ou son **code administrateur**.
 - Un PC Linux 64 bits : Intel/AMD (Debian, Ubuntu, Linux Mint, Fedora…) ou ARM (Raspberry Pi OS). Dans le terminal, `uname -m` affiche `x86_64` (Intel/AMD) ou `aarch64` (ARM).
 - Le PC et le serveur sont sur le même réseau.
 - L'adresse du serveur : sur sa page web, **Réglages › Postes de déchargement**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
 
-## 1. Télécharger le programme
+### 1. Télécharger le programme
 
 Dans un terminal, collez la ligne qui correspond à votre PC (`x86_64` ou `aarch64`) :
 
@@ -31,7 +103,7 @@ chmod +x bivouac-agent
 
 *(Première ligne : Intel/AMD. Seconde : ARM.)*
 
-## 2. Relier le poste au serveur
+### 2. Relier le poste au serveur
 
 Remplacez `ADRESSE` par l'adresse du serveur (ex. `192.168.1.42:47200`), puis `dit` par `admin` si vous avez le code administrateur :
 
@@ -43,7 +115,7 @@ mkdir -p etat
 
 Tapez le **code** du rôle choisi, puis **Entrée**. Le terminal affiche **Poste ajouté.**
 
-## 3. Lancer la surveillance des cartes
+### 3. Lancer la surveillance des cartes
 
 Remplacez `Prénom` par le prénom de la personne qui décharge :
 
@@ -54,7 +126,7 @@ cd ~/bivouac-poste
 
 Laissez cette fenêtre ouverte pendant le tournage.
 
-## Premier démarrage et résultat visible
+### Premier démarrage et résultat visible
 
 1. Sur la page web du serveur, **Réglages › Postes de déchargement** : votre PC apparaît dans la liste des postes.
 2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
@@ -64,17 +136,13 @@ Le PC ne se met pas en veille pendant un envoi.
 
 *Arrêter la surveillance : **Ctrl + C** dans la fenêtre du terminal. Pour la relancer, refaites l'étape 3.*
 
-<details>
-<summary>Au quotidien</summary>
+**Au quotidien**
 
 - Le programme trouve les cartes dans `/run/media/<votre nom>` (Fedora, Arch) ou `/media/<votre nom>` (Debian, Ubuntu, Linux Mint, Raspberry Pi OS), là où le bureau les monte quand vous branchez la carte.
 - Le démontage utilise `udisksctl`, présent sur les bureaux Linux. Sans lui, la carte reste montée : la page web affiche **À éjecter**, démontez-la vous-même.
 - Le même dossier `etat` sert à chaque lancement : ne refaites pas l'étape 2.
 
-</details>
-
-<details>
-<summary>Plan B</summary>
+**Plan B**
 
 - **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
 - **Le serveur ne répond pas** : vérifiez l'adresse (le port est `47200`), que le PC et le serveur sont sur le même réseau, puis reprenez l'étape 2.

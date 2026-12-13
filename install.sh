@@ -157,9 +157,41 @@ install_docker_ubuntu_derivative() {
     docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin </dev/null
 }
 
+# Docker présent, Compose absent : on ajoute le seul paquet Compose, rien d'autre (aucun téléchargement hors du gestionnaire de paquets).
+install_compose_only() {
+  info "Installation de Docker Compose..."
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq </dev/null || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin </dev/null >/dev/null 2>&1 || true
+    if ! docker compose version >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-v2 </dev/null >/dev/null 2>&1 || true
+    fi
+  fi
+  if ! docker compose version >/dev/null 2>&1; then
+    if command -v dnf >/dev/null 2>&1; then
+      dnf install -y -q docker-compose-plugin </dev/null >/dev/null 2>&1 || true
+    elif command -v yum >/dev/null 2>&1; then
+      yum install -y -q docker-compose-plugin </dev/null >/dev/null 2>&1 || true
+    fi
+  fi
+  if ! docker compose version >/dev/null 2>&1; then
+    err "Docker est installé mais 'docker compose' ne répond pas."
+    err "Essayez : sudo apt update && sudo apt install -y docker-compose-plugin"
+    exit 1
+  fi
+}
+
 ensure_docker() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     ok "Docker et Docker Compose sont déjà installés."
+    return 0
+  fi
+
+  # Docker est là, seul Compose manque : on n'installe QUE Compose (réinstaller Docker redémarre le démon
+  # et relance les autres conteneurs de la machine). Le service docker n'est jamais relancé ici.
+  if command -v docker >/dev/null 2>&1; then
+    install_compose_only
+    ok "Docker Compose est installé et prêt."
     return 0
   fi
 
@@ -211,19 +243,161 @@ is_forbidden_path() {
   return 1
 }
 
+# --- Disques non USB acceptés (D-9.88) -----------------------------------------
+is_block_dev() { [ -b "$1" ]; } # (l'essai remplace cette fonction)
+# Les UUID acceptés sont écrits dans la règle installée, une ligne chacun, avant le test ID_BUS.
+accepted_uuids() {
+  [ -f "$UDEV_RULE_DEST" ] || return 0
+  sed -nE 's/^ENV\{ID_FS_UUID\}=="([A-Za-z0-9-]+)", GOTO="bivouac_disque"$/\1/p' "$UDEV_RULE_DEST"
+}
+
+# Taille lisible (unités décimales, comme sur les boîtes de disques) : 8000000000000 -> « 8 To ».
+human_size() {
+  awk -v b="$1" 'BEGIN {
+    if (b >= 1e12) { v = b / 1e12; u = "To" } else if (b >= 1e9) { v = b / 1e9; u = "Go" } else { v = b / 1e6; u = "Mo" }
+    s = sprintf("%.1f", v); sub(/\.0$/, "", s); sub(/\./, ",", s)
+    printf "%s %s", s, u
+  }'
+}
+
+human_fstype() {
+  case "$1" in
+    exfat) printf 'exFAT' ;;
+    vfat)  printf 'FAT' ;;
+    ntfs)  printf 'NTFS' ;;
+    *)     printf '%s' "$1" ;;
+  esac
+}
+
+# Disques (pas partitions) qui portent /, /boot, /boot/efi ou le swap, un par ligne. Code 1 si on n'a pas pu trouver celui de « / » :
+# dans le doute, on ne propose rien.
+system_disks() {
+  local mp src dev found=0
+  for mp in / /boot /boot/efi; do
+    src="$(findmnt -rn -o SOURCE -T "$mp" 2>/dev/null | head -n 1 || true)"
+    [ -n "$src" ] || continue
+    src="${src%%\[*}"
+    while read -r dev; do
+      [ -n "$dev" ] || continue
+      printf '%s\n' "$dev"
+      [ "$mp" = "/" ] && found=1
+    done < <(lsblk -srnpo NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1}')
+  done
+  if command -v swapon >/dev/null 2>&1; then
+    while read -r src; do
+      [ -n "$src" ] || continue
+      while read -r dev; do
+        [ -n "$dev" ] && printf '%s\n' "$dev"
+      done < <(lsblk -srnpo NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1}')
+    done < <(swapon --noheadings --raw --show=NAME 2>/dev/null || true)
+  fi
+  [ "$found" = "1" ]
+}
+
+# Partitions non USB qu'on peut proposer. Une ligne chacune : dev|uuid|nom|format|taille lisible.
+# Jamais : disque du système, partition montée, membre RAID/LVM/chiffré, swap, EFI, étiquettes système, 0 octet, optique, loop/zram/ram.
+list_other_partitions() {
+  command -v lsblk >/dev/null 2>&1 || return 0
+  command -v udevadm >/dev/null 2>&1 || return 0
+  command -v findmnt >/dev/null 2>&1 || return 0
+  local sysdisks
+  sysdisks="$(system_disks)" || return 0
+
+  local dev props bus usage label parttype uuid fstype bytes parent known
+  known=" $(accepted_uuids | tr '\n' ' ') "
+  while IFS= read -r dev; do
+    is_block_dev "$dev" || continue
+    case "${dev##*/}" in loop*|zram*|ram*|sr*|fd*|nbd*|md*|dm-*) continue ;; esac
+    props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
+    bus="$(printf '%s\n' "$props" | awk -F= '$1=="ID_BUS"{print $2; exit}')"
+    usage="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_USAGE"{print $2; exit}')"
+    [ "$bus" != "usb" ] && [ "$usage" = "filesystem" ] || continue
+    [ -z "$(printf '%s\n' "$props" | awk -F= '$1=="ID_CDROM"{print $2; exit}')" ] || continue
+
+    fstype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_TYPE"{print $2; exit}')"
+    case "$fstype" in
+      ''|linux_raid_member|LVM2_member|crypto_LUKS|zfs_member|swap|swsuspend|isw_raid_member|ddf_raid_member|bcache) continue ;;
+    esac
+    label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
+    case "$label" in
+      rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) continue ;;
+    esac
+    parttype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_PART_ENTRY_TYPE"{print $2; exit}')"
+    case "$parttype" in
+      c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) continue ;;
+    esac
+    uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
+    [[ "$uuid" =~ ^[A-Za-z0-9-]+$ ]] || continue
+    [[ "$known" == *" ${uuid} "* ]] && continue
+
+    bytes="$(lsblk -bdnro SIZE "$dev" 2>/dev/null | head -n 1 || true)"
+    [[ "$bytes" =~ ^[0-9]+$ ]] && [ "$bytes" -gt 0 ] || continue
+    [ -z "$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)" ] || continue
+    parent="$(lsblk -dnro PKNAME "$dev" 2>/dev/null | head -n 1 || true)"
+    [ -n "$parent" ] && parent="/dev/${parent}" || parent="$dev"
+    case $'\n'"$sysdisks"$'\n' in *$'\n'"$parent"$'\n'*) continue ;; esac
+
+    if [[ "$label" != [A-Za-z0-9]* ]]; then label="$uuid"; fi
+    printf '%s|%s|%s|%s|%s\n' "$dev" "$uuid" "$label" "$(human_fstype "$fstype")" "$(human_size "$bytes")"
+  done < <(lsblk -rnpo NAME,TYPE 2>/dev/null | awk '$2=="part" || $2=="disk" {print $1}')
+}
+
+# Pose la question pour chaque disque proposable. UUID acceptés : variable NEW_UUIDS (séparés par des espaces). Sans bureau seulement.
+NEW_UUIDS=""
+offer_non_usb_disks() {
+  NEW_UUIDS=""
+  [ "$DESKTOP_DISKS" = "yes" ] && return 0
+  local dev uuid name fstype size
+  while IFS='|' read -r -u 3 dev uuid name fstype size; do
+    [ -n "$dev" ] || continue
+    if ask_yes_no "${name} (${size}, ${fstype}) n'est pas branché en USB. L'utiliser pour Bivouac ?" "N"; then
+      NEW_UUIDS="${NEW_UUIDS:+$NEW_UUIDS }${uuid}"
+    fi
+  done 3< <(list_other_partitions)
+  return 0
+}
+
+# Recopie la règle téléchargée en y ajoutant les UUID acceptés : leurs lignes juste avant le test ID_BUS, l'étiquette juste après.
+# build_udev_rule <règle téléchargée> <destination> <uuid...>
+build_udev_rule() {
+  local src="$1" dest="$2" line u
+  shift 2
+  if [ "$#" -eq 0 ] || ! grep -q '^ENV{ID_BUS}!="usb"' "$src"; then
+    cp "$src" "$dest"
+    return 0
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" == 'ENV{ID_BUS}!="usb"'* ]]; then
+      printf '%s\n' "# Disques non USB acceptés à l'installation (un par UUID) : ils passent le test USB."
+      for u in "$@"; do
+        printf 'ENV{ID_FS_UUID}=="%s", GOTO="bivouac_disque"\n' "$u"
+      done
+      printf '%s\n' "$line" 'LABEL="bivouac_disque"'
+    else
+      printf '%s\n' "$line"
+    fi
+  done < "$src" > "$dest"
+}
+
 # --- Détection des partitions USB (hors partitions système) -------------------
 # Affiche une ligne par partition USB : dev|uuid|label|fstype|size|mountpoint
 list_usb_partitions() {
   command -v lsblk >/dev/null 2>&1 || return 0
   command -v udevadm >/dev/null 2>&1 || return 0
 
-  local dev props bus usage label parttype uuid fstype size mp
+  local dev props bus usage label parttype uuid fstype size mp extra
+  extra="${BIVOUAC_EXTRA_UUIDS:-} $(accepted_uuids)"
   while IFS= read -r dev; do
-    [ -b "$dev" ] || continue
+    is_block_dev "$dev" || continue
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
     bus="$(printf '%s\n' "$props" | awk -F= '$1=="ID_BUS"{print $2; exit}')"
     usage="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_USAGE"{print $2; exit}')"
-    [ "$bus" = "usb" ] && [ "$usage" = "filesystem" ] || continue
+    [ "$usage" = "filesystem" ] || continue
+    if [ "$bus" != "usb" ]; then
+      # Disque non USB accepté à l'installation (D-9.88) : reconnu par son UUID seulement.
+      uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
+      [ -n "$uuid" ] && [[ " ${extra} " == *" ${uuid} "* ]] || continue
+    fi
 
     label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
     case "$label" in
@@ -273,7 +447,9 @@ wait_for_disk() {
 # --- Retrait de la règle udev : les disques de /mnt/disks sont démontés et rendus ---
 # Affiche une ligne par disque démonté : périphérique|nom. Un disque occupé reste monté (code de retour 1).
 remove_udev_rule() {
-  local dev uuid label fstype size mp busy=0
+  local dev uuid label fstype size mp busy=0 extra
+  # Les disques non USB acceptés (D-9.88) sont rendus comme les disques USB : on retient leurs UUID avant d'effacer la règle.
+  extra="$(accepted_uuids | tr '\n' ' ')"
   rm -f "$UDEV_RULE_DEST"
   command -v udevadm >/dev/null 2>&1 || return 0
   udevadm control --reload >/dev/null 2>&1 || true
@@ -287,7 +463,7 @@ remove_udev_rule() {
     else
       busy=1
     fi
-  done 3< <(list_usb_partitions)
+  done 3< <(BIVOUAC_EXTRA_UUIDS="$extra" list_usb_partitions)
   udevadm settle --timeout=10 >/dev/null 2>&1 || true
   rmdir /mnt/disks 2>/dev/null || true
   return "$busy"
@@ -374,17 +550,31 @@ install_udev_usb() {
   info "Configuration du montage automatique des disques USB dans /mnt/disks..."
   mkdir -p /mnt/disks
 
+  # Disques non USB : ceux déjà acceptés (relus dans la règle installée) et ceux que l'on accepte maintenant.
+  local keep new u
+  keep="$(accepted_uuids | tr '\n' ' ')"
+  offer_non_usb_disks
+  new="$NEW_UUIDS"
+
   local tmp_rule
   tmp_rule="$(mktemp)"
   curl -fsSL -o "$tmp_rule" "${RAW_BASE}/99-bivouac-disques.rules"
 
-  cp "$tmp_rule" "$UDEV_RULE_DEST"
+  # shellcheck disable=SC2086
+  build_udev_rule "$tmp_rule" "$UDEV_RULE_DEST" $keep $new
   rm -f "$tmp_rule"
   chmod 644 "$UDEV_RULE_DEST"
 
   udevadm control --reload
   udevadm trigger --action=add --subsystem-match=block || true
   ok "Règle de montage USB activée (/mnt/disks)."
+
+  # Un disque non USB accepté à l'instant, déjà branché : on attend qu'il soit monté, comme pour un disque USB.
+  for u in $new; do
+    local ndev
+    ndev="$(blkid -U "$u" 2>/dev/null || true)"
+    [ -n "$ndev" ] && wait_for_disk "$ndev" "$(blkid -s LABEL -o value "$ndev" 2>/dev/null || echo "$u")" /mnt/disks || true
+  done
 
   # Détecter et proposer de remonter les disques USB déjà branchés avant l'installation
   handle_already_mounted_usb

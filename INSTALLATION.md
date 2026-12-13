@@ -13,5 +13,5 @@ Choisissez le guide correspondant à votre machine :
 Une fois le serveur installé :
 
 - [**Installer l'appli sur les postes Mac**](docs/appli-mac.md)
-- [**Installer le poste Linux (terminal)**](docs/poste-linux.md)
+- [**Installer l'appli sur les postes Linux**](docs/poste-linux.md)
 - [**Dépannage & ancienne installation (< 0.19.34)**](docs/depannage.md)
