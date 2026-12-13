@@ -4,6 +4,7 @@
 
 ## Prérequis
 
+- Au moins **500 Mo de mémoire vive (RAM) libres** pour Bivouac-DIT, **1 Go ou plus** conseillé.
 - Un partage vide pour les rushes sur votre stockage principal (onglet **SHARES › Add Share**, ex. `rushes` — jamais sur la clé USB d'Unraid).
 
 ## 1. Installer

@@ -1,5 +1,7 @@
 # Installer Bivouac-DIT
 
+Le serveur demande au moins **500 Mo de mémoire vive (RAM) libres**, **1 Go ou plus** conseillé.
+
 Choisissez le guide correspondant à votre machine :
 
 - [**Unraid** *(Recommandé)*](docs/unraid.md)

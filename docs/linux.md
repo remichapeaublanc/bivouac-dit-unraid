@@ -6,6 +6,7 @@ Compatible Debian, Ubuntu, Linux Mint, Raspberry Pi OS et la plupart des Linux 6
 
 ## Prérequis
 
+- Au moins **500 Mo de mémoire vive (RAM) libres** pour Bivouac-DIT, **1 Go ou plus** conseillé.
 - Un accès terminal (`sudo`) et un **gros disque dédié aux rushes** (interne ou USB — jamais la carte SD ni le disque système).
 
 ## 1. Installer (1 commande guidée)
@@ -49,6 +50,20 @@ sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE
 ```
 
 - **PC avec bureau, après un redémarrage** : ouvrez votre session, vos disques USB reviennent à ce moment-là.
+
+<details>
+<summary><strong>Ajouter un partage réseau</strong></summary>
+
+1. Relancez la commande d'installation et choisissez **Ajouter un partage réseau** :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash
+```
+
+2. Donnez l'adresse (ex. `//192.168.1.20/rushes`), l'utilisateur et le mot de passe. Le partage se rebranchera seul à chaque démarrage.
+3. Dans Bivouac, **Ajouter un stockage** le propose comme **Partage réseau**.
+
+</details>
 
 <details>
 <summary><strong>Désinstaller Bivouac-DIT (vos rushes ne sont pas touchés)</strong></summary>

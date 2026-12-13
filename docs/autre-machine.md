@@ -6,6 +6,7 @@
 
 ## Prérequis
 
+- Au moins **500 Mo de mémoire vive (RAM) libres** pour Bivouac-DIT, **1 Go ou plus** conseillé.
 - Machine 64 bits (Intel/AMD ou ARM) avec **Docker Compose** (*Stack*, *Projet* ou *Application*).
 - Un **gros disque dédié** pour les rushes (hors disque système).
 

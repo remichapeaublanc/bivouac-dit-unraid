@@ -53,13 +53,14 @@ ask_yes_no() {
 }
 
 # --- Vérifications de base ----------------------------------------------------
-if [ "$(uname -s)" != "Linux" ]; then
+# (BIVOUAC_SOURCE_ONLY=1 : l'essai charge les fonctions sans rien lancer)
+if [ "${BIVOUAC_SOURCE_ONLY:-}" != "1" ] && [ "$(uname -s)" != "Linux" ]; then
   err "Ce script est prévu pour Linux et Raspberry Pi."
   err "Pour Mac ou Windows, suivez le guide Docker Desktop (docs/mac-windows.md)."
   exit 1
 fi
 
-if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+if [ "${BIVOUAC_SOURCE_ONLY:-}" != "1" ] && [ "${EUID:-$(id -u)}" -ne 0 ]; then
   err "Ce script doit être lancé avec sudo :"
   printf "  curl -fsSL %s/install.sh | sudo bash\n" "$RAW_BASE" >&2
   exit 1
@@ -142,8 +143,8 @@ install_docker_ubuntu_derivative() {
   info "Distribution basée sur Ubuntu (${codename}) détectée : ajout du dépôt officiel Docker Ubuntu..."
   # Nettoyer un éventuel dépôt Docker cassé (ex. Debian trixie ajouté par erreur)
   rm -f /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl
+  apt-get update -qq </dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl </dev/null
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
@@ -151,9 +152,9 @@ install_docker_ubuntu_derivative() {
   arch="$(dpkg --print-architecture)"
   printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
     "$arch" "$codename" > /etc/apt/sources.list.d/docker.list
-  apt-get update -qq
+  apt-get update -qq </dev/null
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin </dev/null
 }
 
 ensure_docker() {
@@ -390,6 +391,368 @@ install_udev_usb() {
   return 0
 }
 
+# --- Partages réseau SMB comme stockage (D-9.87) ------------------------------
+# Tout est dans /etc/bivouac-dit (table au format fstab + un fichier de mot de passe par partage, lisible par root seul)
+# et /mnt/bivouac-partages (un point de montage par partage). /etc/fstab n'est jamais touché.
+SHARES_CONF_DIR="${BIVOUAC_CONF_DIR:-/etc/bivouac-dit}"
+SHARES_MNT="${BIVOUAC_SHARES_MNT:-/mnt/bivouac-partages}"
+SHARES_UNIT_DIR="${BIVOUAC_UNIT_DIR:-/etc/systemd/system}"
+SHARES_TAB="${SHARES_CONF_DIR}/partages.fstab"
+SHARES_CRED_DIR="${SHARES_CONF_DIR}/partages"
+
+# Lecture d'un mot de passe sans écho.
+ask_secret() {
+  local prompt="$1" reply=""
+  if [ -r /dev/tty ]; then
+    printf "%s" "$prompt" >/dev/tty
+    IFS= read -rs reply </dev/tty || true
+    printf "\n" >/dev/tty
+  else
+    printf "%s" "$prompt"
+    IFS= read -rs reply || true
+    printf "\n"
+  fi
+  printf "%s" "$reply"
+}
+
+# Adresse saisie sous l'une des formes //hote/partage, smb://hote/partage, \\hote\partage, hote/partage
+# -> affiche //hote/partage[/sous-dossier] ; code 1 s'il manque l'hôte ou le partage.
+share_normalize_address() {
+  local a="$1" host rest
+  a="${a#"${a%%[![:space:]]*}"}"
+  a="${a%"${a##*[![:space:]]}"}"
+  case "$a" in
+    [Ss][Mm][Bb]://*|[Cc][Ii][Ff][Ss]://*) a="${a#*://}" ;;
+  esac
+  a="${a//\\//}"
+  while [[ "$a" == /* ]]; do a="${a#/}"; done
+  while [[ "$a" == */ ]]; do a="${a%/}"; done
+  while [[ "$a" == *//* ]]; do a="${a//\/\//\/}"; done
+  [[ "$a" == */* ]] || return 1
+  host="${a%%/*}"
+  rest="${a#*/}"
+  [ -n "$host" ] && [ -n "$rest" ] || return 1
+  [[ "$host" =~ ^[A-Za-z0-9._-]+$ ]] || return 1
+  [[ "$rest" =~ [[:cntrl:]] ]] && return 1
+  case "/${rest}/" in
+    */../*|*/./*) return 1 ;;
+  esac
+  printf '//%s/%s' "$host" "$rest"
+}
+
+# Chemin écrit dans la table fstab : les espaces s'écrivent \040.
+share_fstab_escape() {
+  local s="$1"
+  s="${s// /\\040}"
+  printf '%s' "$s"
+}
+
+# Nom du partage = dernier élément de l'adresse, réduit à lettres, chiffres, point, tiret et tiret bas.
+share_make_name() {
+  local n="${1##*/}"
+  n="$(printf '%s' "$n" | sed -E 's/[^A-Za-z0-9._-]+/-/g; s/^[^A-Za-z0-9]+//; s/-+$//' | cut -c1-40)"
+  printf '%s' "${n:-partage}"
+}
+
+# Nom déjà donné à cette adresse (même nom : on remplace), sinon nom libre (-2, -3...).
+share_pick_name() {
+  local addr="$1" base="$2" esc existing n cand
+  esc="$(share_fstab_escape "$addr")"
+  if [ -f "$SHARES_TAB" ]; then
+    existing="$(A="$esc" P="${SHARES_MNT}/" awk '$1==ENVIRON["A"] && index($2,ENVIRON["P"])==1 {print substr($2,length(ENVIRON["P"])+1); exit}' "$SHARES_TAB" || true)"
+    if [ -n "$existing" ]; then
+      printf '%s' "$existing"
+      return 0
+    fi
+  fi
+  cand="$base"
+  n=2
+  while [ -f "$SHARES_TAB" ] && MP="${SHARES_MNT}/${cand}" awk '$2==ENVIRON["MP"] {f=1} END {exit !f}' "$SHARES_TAB"; do
+    cand="${base}-${n}"
+    n=$((n + 1))
+  done
+  printf '%s' "$cand"
+}
+
+# Ligne de la table : share_fstab_line <adresse> <nom> <guest|login>
+share_fstab_line() {
+  local addr="$1" name="$2" mode="$3" auth
+  if [ "$mode" = "guest" ]; then
+    auth="guest"
+  else
+    auth="credentials=${SHARES_CRED_DIR}/${name}.cred"
+  fi
+  printf '%s %s/%s cifs %s,uid=%s,gid=%s,file_mode=0664,dir_mode=0775,nosuid,nodev,noexec,iocharset=utf8,_netdev,nofail 0 0\n' \
+    "$(share_fstab_escape "$addr")" "$SHARES_MNT" "$name" "$auth" "$RUN_UID" "$RUN_GID"
+}
+
+# Message de mount.cifs -> phrase claire (le message brut si on ne le reconnaît pas).
+share_explain_error() {
+  local raw="$1" low
+  low="${raw,,}"
+  case "$low" in
+    *"error(13)"*|*"permission denied"*)
+      printf '%s' "Utilisateur ou mot de passe refusé." ;;
+    *"error(2)"*|*"no such file"*)
+      printf '%s' "Partage introuvable." ;;
+    *"error(112)"*|*"error(113)"*|*"host is down"*|*"no route"*|*"could not resolve"*)
+      printf '%s' "Ordinateur injoignable : vérifiez l'adresse." ;;
+    *"error(95)"*)
+      printf '%s' "Version de SMB trop ancienne." ;;
+    *)
+      if [ -n "$raw" ]; then
+        printf '%s' "$raw"
+      else
+        printf '%s' "Branchement impossible."
+      fi ;;
+  esac
+}
+
+shares_table_has_lines() {
+  [ -f "$SHARES_TAB" ] && grep -qE '^[^#[:space:]]' "$SHARES_TAB"
+}
+
+# mount.cifs est nécessaire : on installe cifs-utils si possible, sinon on renonce au partage.
+ensure_cifs_utils() {
+  if command -v mount.cifs >/dev/null 2>&1 || [ -x /sbin/mount.cifs ] || [ -x /usr/sbin/mount.cifs ]; then
+    return 0
+  fi
+  info "Installation de cifs-utils..."
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cifs-utils </dev/null >/dev/null 2>&1 \
+      || { apt-get update -qq </dev/null >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cifs-utils </dev/null >/dev/null 2>&1; } \
+      || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q cifs-utils </dev/null >/dev/null 2>&1 || true
+  elif command -v zypper >/dev/null 2>&1; then
+    zypper --non-interactive install cifs-utils </dev/null >/dev/null 2>&1 || true
+  elif command -v pacman >/dev/null 2>&1; then
+    pacman -S --noconfirm --needed cifs-utils </dev/null >/dev/null 2>&1 || true
+  fi
+  if command -v mount.cifs >/dev/null 2>&1 || [ -x /sbin/mount.cifs ] || [ -x /usr/sbin/mount.cifs ]; then
+    ok "cifs-utils installé."
+    return 0
+  fi
+  warn "cifs-utils impossible à installer : partage réseau ignoré."
+  return 1
+}
+
+# Le montage demande le module noyau nls_utf8 (noms accentués). Le noyau Ubuntu des machines virtuelles
+# (linux-image-virtual) ne l'a pas : il est dans linux-modules-extra-<noyau>. Sans lui, le montage échoue
+# avec le message brut de mount.cifs. Limite : le paquet vise le noyau en cours ; après une mise à jour du
+# noyau, relancer l'installeur (sauf si le système a linux-image-generic, qui l'apporte seul).
+ensure_nls_utf8() {
+  modprobe -n -q nls_utf8 >/dev/null 2>&1 && return 0
+  command -v apt-get >/dev/null 2>&1 || return 0
+  info "Installation de linux-modules-extra..."
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" </dev/null >/dev/null 2>&1 \
+    || { apt-get update -qq </dev/null >/dev/null 2>&1 \
+         && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" </dev/null >/dev/null 2>&1; } \
+    || true
+  return 0
+}
+
+# Unités systemd : un minuteur rebranche les partages au démarrage, puis toutes les minutes (NAS allumé plus tard).
+write_shares_units() {
+  local mount_bin
+  mount_bin="$(command -v mount || echo /usr/bin/mount)"
+  mkdir -p "$SHARES_UNIT_DIR"
+  cat > "${SHARES_UNIT_DIR}/bivouac-partages.service" <<UNIT
+[Unit]
+Description=Bivouac-DIT : branche les partages réseau
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=-${mount_bin} --all --fstab ${SHARES_TAB}
+UNIT
+  cat > "${SHARES_UNIT_DIR}/bivouac-partages.timer" <<UNIT
+[Unit]
+Description=Bivouac-DIT : rebranche les partages réseau
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=60s
+
+[Install]
+WantedBy=timers.target
+UNIT
+  chmod 644 "${SHARES_UNIT_DIR}/bivouac-partages.service" "${SHARES_UNIT_DIR}/bivouac-partages.timer"
+}
+
+enable_shares_timer() {
+  write_shares_units
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    if ! systemctl enable --now bivouac-partages.timer >/dev/null 2>&1; then
+      warn "Le partage ne se rebranchera pas seul au redémarrage."
+    fi
+  else
+    warn "Le partage ne se rebranchera pas seul au redémarrage."
+  fi
+}
+
+# Mot de passe dans un fichier que root seul lit.
+share_write_cred() {
+  local name="$1" user="$2" pw="$3" domain="$4" f
+  f="${SHARES_CRED_DIR}/${name}.cred"
+  (
+    umask 077
+    {
+      printf 'username=%s\n' "$user"
+      printf 'password=%s\n' "$pw"
+      [ -z "$domain" ] || printf 'domain=%s\n' "$domain"
+    } > "$f"
+  )
+  chmod 600 "$f"
+}
+
+# Écrit (ou remplace) la ligne du partage dans la table.
+share_table_put() {
+  local name="$1" line="$2" tmp
+  tmp="$(mktemp "${SHARES_TAB}.XXXXXX")"
+  if [ -f "$SHARES_TAB" ]; then
+    MP="${SHARES_MNT}/${name}" awk '$2!=ENVIRON["MP"]' "$SHARES_TAB" > "$tmp" || true
+  fi
+  printf '%s\n' "$line" >> "$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$SHARES_TAB"
+}
+
+# Retire un partage : sa ligne, son fichier de mot de passe et son point de montage (rien d'autre).
+share_remove() {
+  local name="${1:?}" tmp
+  if [ -f "$SHARES_TAB" ]; then
+    tmp="$(mktemp "${SHARES_TAB}.XXXXXX")"
+    MP="${SHARES_MNT}/${name}" awk '$2!=ENVIRON["MP"]' "$SHARES_TAB" > "$tmp" || true
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$SHARES_TAB"
+  fi
+  rm -f "${SHARES_CRED_DIR:?}/${name:?}.cred"
+  if ! mountpoint -q "${SHARES_MNT}/${name}" 2>/dev/null; then
+    rmdir "${SHARES_MNT}/${name}" 2>/dev/null || true
+  fi
+}
+
+# Pose les questions, écrit la table, essaie de brancher. Code 0 : partage branché.
+add_network_share() {
+  ensure_cifs_utils || return 1
+  ensure_nls_utf8
+
+  local raw addr user="" domain="" pw="" mode="login" base name mp out
+  info "Ajout d'un partage réseau (SMB)."
+  while true; do
+    raw="$(ask "Adresse (ex. //192.168.1.20/rushes) : ")"
+    if addr="$(share_normalize_address "$raw")"; then
+      break
+    fi
+    err "Adresse incomplète (ex. //192.168.1.20/rushes)."
+    ask_yes_no "Réessayer ?" "O" || return 1
+  done
+
+  user="$(ask "Utilisateur (vide si invité) : ")"
+  if [ -z "$user" ]; then
+    mode="guest"
+  else
+    if [[ "$user" == *\\* ]]; then
+      domain="${user%%\\*}"
+      user="${user#*\\}"
+    fi
+    pw="$(ask_secret "Mot de passe : ")"
+  fi
+
+  base="$(share_make_name "$addr")"
+  name="$(share_pick_name "$addr" "$base")"
+  mp="${SHARES_MNT}/${name}"
+
+  # Même adresse déjà branchée : on la libère pour que le nouveau mot de passe serve.
+  if mountpoint -q "$mp" 2>/dev/null && ! umount "$mp" 2>/dev/null; then
+    err "Partage ${name} occupé : lancez sudo docker stop bivouac-dit, puis recommencez."
+    return 1
+  fi
+
+  install -d -m 0755 "$SHARES_CONF_DIR" "$SHARES_MNT" "$mp"
+  install -d -m 0700 "$SHARES_CRED_DIR"
+  if [ "$mode" = "login" ]; then
+    share_write_cred "$name" "$user" "$pw" "$domain"
+  fi
+  share_table_put "$name" "$(share_fstab_line "$addr" "$name" "$mode")"
+
+  while true; do
+    if out="$(mount --fstab "$SHARES_TAB" "$mp" 2>&1 </dev/null)"; then
+      break
+    fi
+    err "$(share_explain_error "$out")"
+    if ! ask_yes_no "Réessayer ?" "O"; then
+      share_remove "$name"
+      return 1
+    fi
+    if [ "$mode" = "login" ] && [[ "${out,,}" == *"permission denied"* || "$out" == *"error(13)"* ]]; then
+      pw="$(ask_secret "Mot de passe : ")"
+      share_write_cred "$name" "$user" "$pw" "$domain"
+    fi
+  done
+
+  ok "Partage ${name} branché."
+  enable_shares_timer
+  return 0
+}
+
+# Questions en boucle : un partage, puis « un autre ? ».
+add_network_shares_loop() {
+  while true; do
+    add_network_share || true
+    ask_yes_no "Ajouter un autre partage ?" "N" || break
+  done
+}
+
+# Le Compose doit donner /shares au conteneur dès qu'un partage existe (rien d'autre n'est changé).
+ensure_shares_in_compose() {
+  local f="$1" line
+  line="      - ${SHARES_MNT}:/shares:rslave"
+  shares_table_has_lines || return 0
+  [ -f "$f" ] || return 0
+  if grep -qxF "$line" "$f"; then
+    return 0
+  fi
+  sed -i "s|^      - bivouac-appdata:/appdata\$|&\n${line}|" "$f"
+  if ! grep -qxF "$line" "$f"; then
+    warn "Ajoutez à « volumes » dans ${f} : ${line#      }"
+  fi
+}
+
+# Désinstallation : débranche et retire seulement ce que l'installeur a créé (jamais rien dans un partage).
+remove_network_shares() {
+  [ -f "$SHARES_TAB" ] || return 0
+  info "Retrait des partages réseau..."
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now bivouac-partages.timer >/dev/null 2>&1 || true
+    systemctl stop bivouac-partages.service >/dev/null 2>&1 || true
+  fi
+  local mp name
+  while IFS= read -r -u 3 mp; do
+    mp="$(printf '%b' "$mp")"
+    [[ "$mp" == "${SHARES_MNT}/"* ]] || continue
+    name="${mp#"${SHARES_MNT}"/}"
+    [ -n "$name" ] || continue
+    if mountpoint -q "$mp" 2>/dev/null; then
+      umount -l "$mp" >/dev/null 2>&1 || true
+    fi
+    rm -f "${SHARES_CRED_DIR:?}/${name:?}.cred"
+    if ! mountpoint -q "$mp" 2>/dev/null; then
+      rmdir "$mp" 2>/dev/null || true
+    fi
+  done 3< <(awk '$1 !~ /^#/ && NF >= 2 {print $2}' "$SHARES_TAB")
+  rm -f "${SHARES_UNIT_DIR:?}/bivouac-partages.service" "${SHARES_UNIT_DIR:?}/bivouac-partages.timer" "${SHARES_TAB:?}"
+  rmdir "$SHARES_MNT" "$SHARES_CRED_DIR" "$SHARES_CONF_DIR" 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+  ok "Partages réseau débranchés, rien n'est effacé."
+}
+
 # --- Mise à jour --------------------------------------------------------------
 do_update() {
   if [ ! -f "${INSTALL_DIR}/docker-compose.yml" ]; then
@@ -444,6 +807,7 @@ do_update() {
       "${INSTALL_DIR}/docker-compose.yml"
   fi
   [ "$DESKTOP_DISKS" = "yes" ] && grep -q '^    user: ' "${INSTALL_DIR}/docker-compose.yml" && give_present_disks_to_user
+  ensure_shares_in_compose "${INSTALL_DIR}/docker-compose.yml"
   (cd "$INSTALL_DIR" && docker compose up -d)
 
   local ip
@@ -475,6 +839,8 @@ do_uninstall() {
       docker rm -f bivouac-dit >/dev/null || true
     fi
   fi
+
+  remove_network_shares
 
   if [ -f "$UDEV_RULE_DEST" ]; then
     info "Retrait de la règle de montage USB..."
@@ -521,6 +887,16 @@ do_uninstall() {
   printf "============================================================\n\n"
 }
 
+# Menu « installation existante » : ajoute des partages ; le conteneur n'est recréé que si le Compose a changé.
+add_shares_to_existing() {
+  add_network_shares_loop
+  if shares_table_has_lines; then
+    ensure_shares_in_compose "${INSTALL_DIR}/docker-compose.yml"
+    (cd "$INSTALL_DIR" && docker compose up -d)
+    ok "Partages réseau prêts."
+  fi
+}
+
 # --- Installation guidée ------------------------------------------------------
 do_install() {
   printf "\n============================================================\n"
@@ -533,15 +909,17 @@ do_install() {
     info "Une installation existe déjà dans ${INSTALL_DIR}."
     printf "  1) Mettre à jour Bivouac-DIT (recommandé — garde vos réglages)\n"
     printf "  2) Reconfigurer l'installation\n"
-    printf "  3) Désinstaller Bivouac-DIT\n"
-    printf "  4) Annuler\n"
+    printf "  3) Ajouter un partage réseau\n"
+    printf "  4) Désinstaller Bivouac-DIT\n"
+    printf "  5) Annuler\n"
     local choice
     choice="$(ask "Votre choix [1] : ")"
     choice="${choice:-1}"
     case "$choice" in
       1) do_update; exit 0 ;;
       2) ;;
-      3) do_uninstall; exit 0 ;;
+      3) add_shares_to_existing; exit 0 ;;
+      4) do_uninstall; exit 0 ;;
       *) printf "Annulé.\n"; exit 0 ;;
     esac
   fi
@@ -633,6 +1011,11 @@ do_install() {
     fi
   fi
 
+  # 2 bis. Partages réseau (NAS, autre ordinateur)
+  if ask_yes_no "Ajouter un partage réseau comme stockage ?" "N"; then
+    add_network_shares_loop
+  fi
+
   # 3. Génération du docker-compose.yml
   info "Création de la configuration dans ${INSTALL_DIR}/docker-compose.yml..."
   mkdir -p "$INSTALL_DIR"
@@ -674,6 +1057,9 @@ EOF
       else
         printf '      - /mnt/disks:/disks:rslave\n'
       fi
+    fi
+    if shares_table_has_lines; then
+      printf '      - %s:/shares:rslave\n' "$SHARES_MNT"
     fi
     cat <<'EOF'
 
@@ -724,6 +1110,10 @@ EOF
   printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"
   printf "Désinstaller  : curl -fsSL %s/install.sh | sudo bash -s -- --uninstall\n\n" "$RAW_BASE"
 }
+
+if [ "${BIVOUAC_SOURCE_ONLY:-}" = "1" ]; then
+  return 0 2>/dev/null || exit 0
+fi
 
 case "$MODE" in
   update)    do_update ;;

@@ -6,6 +6,7 @@
 
 ## Prérequis
 
+- Au moins **500 Mo de mémoire vive (RAM) libres** pour Bivouac-DIT, **1 Go ou plus** conseillé.
 - [**Docker Desktop**](https://www.docker.com/products/docker-desktop/) installé et lancé (icône baleine active).
 - Un dossier vide `rushes` sur un **disque externe** (jamais le disque interne de l'ordinateur).
 

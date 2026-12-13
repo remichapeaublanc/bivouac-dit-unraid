@@ -4,6 +4,7 @@
 
 ## Prérequis
 
+- Au moins **500 Mo de mémoire vive (RAM) libres** pour Bivouac-DIT, **1 Go ou plus** conseillé.
 - **Container Manager** installé depuis le **Centre de paquets**.
 
 ## 1. Créer le dossier des rushes
