@@ -55,17 +55,17 @@ Tapez le mot de passe de votre compte, puis **Entrée**.
 
 ## Premier démarrage et résultat visible
 
-1. Sur la page web du serveur, **Réglages › Postes de déchargement** : votre PC apparaît dans la liste des postes.
+1. Sur la page web du serveur, **Réglages › Postes** : votre PC apparaît dans la liste des postes.
 2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
 3. Retirez la carte quand la fenêtre de l'application dit que vous pouvez le faire.
 
 <details>
 <summary>Plan B</summary>
 
-- **Le serveur n'apparaît pas** : cliquez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes de déchargement**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
+- **Le serveur n'apparaît pas** : cliquez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
 - **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 3 avec le code du DIT ou de l'administrateur.
 - **Mettre à jour** : refaites les étapes 1 et 2 avec le nouveau fichier.
-- **Désinstaller** : retirez le poste dans **Réglages › Postes de déchargement**, puis dans un terminal :
+- **Désinstaller** : retirez le poste dans **Réglages › Postes**, puis dans un terminal :
 
   ```bash
   sudo apt remove bivouac-dit
@@ -83,7 +83,7 @@ L'application avec fenêtre demande Linux Mint 22, Ubuntu 24.04 ou plus récent.
 - Le serveur est démarré et vous connaissez son **code DIT** ou son **code administrateur**.
 - Un PC Linux 64 bits : Intel/AMD (Debian, Ubuntu, Linux Mint, Fedora…) ou ARM (Raspberry Pi OS). Dans le terminal, `uname -m` affiche `x86_64` (Intel/AMD) ou `aarch64` (ARM).
 - Le PC et le serveur sont sur le même réseau.
-- L'adresse du serveur : sur sa page web, **Réglages › Postes de déchargement**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
+- L'adresse du serveur : sur sa page web, **Réglages › Postes**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
 
 ### 1. Télécharger le programme
 
@@ -139,7 +139,7 @@ Laissez cette fenêtre ouverte pendant le tournage.
 
 ### Premier démarrage et résultat visible
 
-1. Sur la page web du serveur, **Réglages › Postes de déchargement** : votre PC apparaît dans la liste des postes.
+1. Sur la page web du serveur, **Réglages › Postes** : votre PC apparaît dans la liste des postes.
 2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
 3. À la fin de la copie, le PC démonte la carte. Retirez-la ensuite du lecteur. Si vous cliquez sur **Revérifier** sur le serveur, le PC démonte puis remonte la carte pour la relire : laissez-la branchée.
 
@@ -158,7 +158,7 @@ Le PC ne se met pas en veille pendant un envoi.
 - **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
 - **Le serveur ne répond pas** : vérifiez l'adresse (le port est `47200`) si vous l'avez écrite, que le PC et le serveur sont sur le même réseau, puis reprenez l'étape 2.
 - **Mettre à jour** : le poste et le serveur doivent avoir les **deux mêmes premiers chiffres** de version (ex. `0.19.x`). Refaites l'étape 1, puis l'étape 3.
-- **Désinstaller** : retirez le poste dans **Réglages › Postes de déchargement**, puis supprimez le dossier `~/bivouac-poste`.
+- **Désinstaller** : retirez le poste dans **Réglages › Postes**, puis supprimez le dossier `~/bivouac-poste`.
 
 </details>
 

@@ -12,7 +12,7 @@
 
 ## 1. Télécharger l'application
 
-1. Sur l'appareil Android, ouvrez la page web du serveur, puis **Réglages › Postes de déchargement**.
+1. Sur l'appareil Android, ouvrez la page web du serveur, puis **Réglages › Postes**.
 2. Sous **Télécharger l'application**, touchez **Android** *(sans Internet, toujours la bonne version)*.
 3. Ouvrez le fichier téléchargé. Android demande d'autoriser votre navigateur à installer des applications : acceptez, puis touchez **Installer**.
 
@@ -25,18 +25,18 @@
 
 ## Premier démarrage et résultat visible
 
-1. Sur la page web du serveur, **Réglages › Postes de déchargement** : l'appareil apparaît dans la liste des postes.
+1. Sur la page web du serveur, **Réglages › Postes** : l'appareil apparaît dans la liste des postes.
 2. Branchez une carte : elle apparaît dans **Import**, sous **Cartes en cours**.
 3. Retirez la carte quand l'application dit que vous pouvez le faire.
 
 <details>
 <summary>Plan B</summary>
 
-- **Le serveur n'apparaît pas** : touchez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes de déchargement**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
+- **Le serveur n'apparaît pas** : touchez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
 - **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
 - **Mettre à jour** : quand le serveur est plus récent, le bas de la fenêtre dit **Nouvelle version : …**. Touchez **Mettre à jour**, puis **Installer** sur l'écran d'Android. La première fois, Android demande d'autoriser l'application à installer des mises à jour : acceptez, puis touchez de nouveau **Mettre à jour**. Rien ne part pendant une copie : le bouton est grisé.
 - **« La mise à jour a échoué. L'appli n'a pas changé. »** : reprenez l'étape 1, qui installe la version du serveur par-dessus.
-- **Désinstaller** : retirez le poste dans **Réglages › Postes de déchargement**, puis désinstallez l'application depuis les réglages d'Android.
+- **Désinstaller** : retirez le poste dans **Réglages › Postes**, puis désinstallez l'application depuis les réglages d'Android.
 
 </details>
 
