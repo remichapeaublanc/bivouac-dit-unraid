@@ -1108,7 +1108,7 @@ print_final_message() {
     printf " :\n\n   http://%s:47100\n\n" "$ip"
     printf "Votre code et vos réglages sont gardés.\n"
     if [ "$added" = "oui" ]; then
-      printf "Pour utiliser le disque ou le partage ajouté : Réglages › Stockages.\n"
+      printf "Disque ajouté : Réglages › Stockages.\n"
     fi
   else
     printf " (dans les 30 minutes) :\n\n   http://%s:47100\n\n" "$ip"
