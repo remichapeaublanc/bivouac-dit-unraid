@@ -1216,7 +1216,7 @@ do_install() {
         break
       done
 
-      info "Disques externes USB (pour les copies de sauvegarde ou cartes)"
+      info "Disques externes USB (pour les copies secondaires ou cartes)"
       if ask_yes_no "Activer la détection automatique des disques USB branchés ?" "O"; then
         enable_usb="yes"
       fi
