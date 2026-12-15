@@ -21,10 +21,14 @@
 | **Mac ou Windows** | Test ou petit tournage | [**Installer sur Mac / Windows →**](docs/mac-windows.md) |
 | **Autre NAS / Docker / VM** *(TrueNAS, OMV, Portainer…)* | Serveur dédié | [**Installer sur une autre machine →**](docs/autre-machine.md) |
 
-## Suite & aide
+## Choisissez votre poste
 
 - [**Installer l'appli sur les postes Mac →**](docs/appli-mac.md)
 - [**Installer l'appli sur les postes Linux →**](docs/poste-linux.md)
+- [**Installer l'appli sur les postes Android →**](docs/poste-android.md)
+
+## Aide
+
 - [**Dépannage & ancienne installation (< 0.19.34) →**](docs/depannage.md)
 
 <details>

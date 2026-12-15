@@ -14,7 +14,7 @@
 
 ## 1. Télécharger l'application
 
-Ouvrez la [page de la dernière version](https://github.com/remichapeaublanc/bivouac-dit-unraid/releases/latest), puis, sous **Assets**, cliquez le fichier qui correspond à votre PC :
+Ouvrez la [page de la dernière version](https://github.com/remichapeaublanc/bivouac-dit-unraid/releases/latest), puis, sous **Assets** (parfois traduit « Actifs »), cliquez le fichier qui correspond à votre PC :
 
 | Votre PC | Fichier à prendre |
 |---|---|
@@ -105,15 +105,26 @@ chmod +x bivouac-agent
 
 ### 2. Relier le poste au serveur
 
-Remplacez `ADRESSE` par l'adresse du serveur (ex. `192.168.1.42:47200`), puis `dit` par `admin` si vous avez le code administrateur :
+Remplacez `dit` par `admin` si vous avez le code administrateur :
 
 ```bash
 cd ~/bivouac-poste
 mkdir -p etat
+./bivouac-agent pair --role dit --state "$HOME/bivouac-poste/etat"
+```
+
+Le programme cherche le serveur sur le réseau. Quand il le propose, tapez **Entrée**. Si plusieurs serveurs sont trouvés, tapez le numéro du vôtre. Si vous lancez la commande depuis un script (sans terminal pour répondre), elle montre le serveur trouvé puis s'arrête : relancez-la avec `--server`. Tapez ensuite le **code** du rôle choisi, puis **Entrée**. Le terminal affiche **Poste ajouté.**
+
+<details>
+<summary>Le serveur n'est pas trouvé</summary>
+
+Remplacez `ADRESSE` par l'adresse du serveur (ex. `192.168.1.42:47200`) :
+
+```bash
 ./bivouac-agent pair --server ADRESSE --role dit --state "$HOME/bivouac-poste/etat"
 ```
 
-Tapez le **code** du rôle choisi, puis **Entrée**. Le terminal affiche **Poste ajouté.**
+</details>
 
 ### 3. Lancer la surveillance des cartes
 
@@ -130,7 +141,7 @@ Laissez cette fenêtre ouverte pendant le tournage.
 
 1. Sur la page web du serveur, **Réglages › Postes de déchargement** : votre PC apparaît dans la liste des postes.
 2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
-3. À la fin de la copie, le PC démonte la carte. Retirez-la ensuite du lecteur.
+3. À la fin de la copie, le PC démonte la carte. Retirez-la ensuite du lecteur. Si vous cliquez sur **Revérifier** sur le serveur, le PC démonte puis remonte la carte pour la relire : laissez-la branchée.
 
 Le PC ne se met pas en veille pendant un envoi.
 
@@ -140,12 +151,12 @@ Le PC ne se met pas en veille pendant un envoi.
 
 - Le programme trouve les cartes dans `/run/media/<votre nom>` (Fedora, Arch) ou `/media/<votre nom>` (Debian, Ubuntu, Linux Mint, Raspberry Pi OS), là où le bureau les monte quand vous branchez la carte.
 - Le démontage utilise `udisksctl`, présent sur les bureaux Linux. Sans lui, la carte reste montée : la page web affiche **À éjecter**, démontez-la vous-même.
-- Le même dossier `etat` sert à chaque lancement : ne refaites pas l'étape 2.
+- Le même dossier `etat` sert à chaque lancement : ne refaites pas l'étape 2. Il garde aussi le journal du programme (`journal-1.txt`, `journal-2.txt`).
 
 **Plan B**
 
 - **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
-- **Le serveur ne répond pas** : vérifiez l'adresse (le port est `47200`), que le PC et le serveur sont sur le même réseau, puis reprenez l'étape 2.
+- **Le serveur ne répond pas** : vérifiez l'adresse (le port est `47200`) si vous l'avez écrite, que le PC et le serveur sont sur le même réseau, puis reprenez l'étape 2.
 - **Mettre à jour** : le poste et le serveur doivent avoir les **deux mêmes premiers chiffres** de version (ex. `0.19.x`). Refaites l'étape 1, puis l'étape 3.
 - **Désinstaller** : retirez le poste dans **Réglages › Postes de déchargement**, puis supprimez le dossier `~/bivouac-poste`.
 

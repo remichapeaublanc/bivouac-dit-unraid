@@ -1087,6 +1087,45 @@ add_shares_to_existing() {
   fi
 }
 
+# Le serveur déjà installé a-t-il son code administrateur ? Preuve : sa page /login répond 200 (en attente de
+# l'assistant, ou en secours, elle renvoie ailleurs). Injoignable ou doute : non, donc la fin d'une première installation.
+server_is_configured() {
+  local code
+  code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:47100/login" 2>/dev/null || true)"
+  [ "$code" = "200" ]
+}
+
+shares_count() {
+  if [ -f "$SHARES_TAB" ]; then grep -cE '^[^#[:space:]]' "$SHARES_TAB" || true; else echo 0; fi
+}
+
+# Fin de l'installation : première installation, ou « Reconfigurer » d'un serveur dont le code est gardé.
+# print_final_message <reconfigure oui|non> <ip> <dossier des rushes ou vide> <stockage ajouté oui|non>
+print_final_message() {
+  local reconfigure="$1" ip="$2" rushes="$3" added="$4"
+  printf "👉 Ouvrez cette adresse dans votre navigateur"
+  if [ "$reconfigure" = "oui" ]; then
+    printf " :\n\n   http://%s:47100\n\n" "$ip"
+    printf "Votre code et vos réglages sont gardés.\n"
+    if [ "$added" = "oui" ]; then
+      printf "Pour utiliser le disque ou le partage ajouté : Réglages › Stockages.\n"
+    fi
+  else
+    printf " (dans les 30 minutes) :\n\n   http://%s:47100\n\n" "$ip"
+    printf "Ensuite :\n"
+    printf "  1. Choisissez votre code administrateur (4 caractères minimum) et notez-le.\n"
+    if [ -n "$rushes" ]; then
+      printf "  2. Dans l'assistant, sélectionnez /main comme dossier des rushes.\n"
+    else
+      printf "  2. Branchez votre disque USB puis choisissez-le dans l'assistant.\n"
+      printf "     (Si le disque est formaté en ext4 : sudo chown %s:%s %s/NOM-DU-DISQUE)\n" "$RUN_UID" "$RUN_GID" "$DISKS_DIR"
+      if [ "$DESKTOP_DISKS" = "yes" ]; then
+        printf "     Après un redémarrage, ouvrez votre session : vos disques USB reviennent à ce moment-là.\n"
+      fi
+    fi
+  fi
+}
+
 # --- Installation guidée ------------------------------------------------------
 do_install() {
   printf "\n============================================================\n"
@@ -1095,6 +1134,7 @@ do_install() {
 
   ensure_docker
 
+  local reconfigure="non"
   if [ -f "${INSTALL_DIR}/docker-compose.yml" ]; then
     info "Une installation existe déjà dans ${INSTALL_DIR}."
     printf "  1) Mettre à jour Bivouac-DIT (recommandé — garde vos réglages)\n"
@@ -1107,7 +1147,7 @@ do_install() {
     choice="${choice:-1}"
     case "$choice" in
       1) do_update; exit 0 ;;
-      2) ;;
+      2) server_is_configured && reconfigure="oui" ;;
       3) add_shares_to_existing; exit 0 ;;
       4) do_uninstall; exit 0 ;;
       *) printf "Annulé.\n"; exit 0 ;;
@@ -1123,10 +1163,12 @@ do_install() {
 
   local rushes_path=""
   local enable_usb="no"
+  local added="non"
 
   case "$storage_choice" in
     2)
       enable_usb="yes"
+      added="oui"
       ok "Vous choisirez votre disque USB directement dans l'assistant web au premier démarrage."
       ;;
     *)
@@ -1170,6 +1212,7 @@ do_install() {
         # PC avec bureau : le compte du dossier change plus bas, une fois l'ancien serveur arrêté.
         [ "$DESKTOP_DISKS" = "yes" ] || chown "${RUN_UID}:${RUN_GID}" "$rushes_path"
         ok "Dossier prêt et autorisé pour Bivouac-DIT : ${rushes_path}"
+        added="oui"
         break
       done
 
@@ -1202,8 +1245,11 @@ do_install() {
   fi
 
   # 2 bis. Partages réseau (NAS, autre ordinateur)
+  local shares_before
+  shares_before="$(shares_count)"
   if ask_yes_no "Ajouter un partage réseau comme stockage ?" "N"; then
     add_network_shares_loop
+    [ "$(shares_count)" -gt "$shares_before" ] && added="oui"
   fi
 
   # 3. Génération du docker-compose.yml
@@ -1283,19 +1329,7 @@ EOF
     warn "Le conteneur a été créé (état : ${state}). Vérifiez les logs avec : sudo docker logs bivouac-dit"
   fi
   printf "============================================================\n\n"
-  printf "👉 Ouvrez cette adresse dans votre navigateur (dans les 30 minutes) :\n\n"
-  printf "   http://%s:47100\n\n" "$ip"
-  printf "Ensuite :\n"
-  printf "  1. Choisissez votre code administrateur (4 caractères minimum) et notez-le.\n"
-  if [ -n "$rushes_path" ]; then
-    printf "  2. Dans l'assistant, sélectionnez /main comme dossier des rushes.\n"
-  else
-    printf "  2. Branchez votre disque USB puis choisissez-le dans l'assistant.\n"
-    printf "     (Si le disque est formaté en ext4 : sudo chown %s:%s %s/NOM-DU-DISQUE)\n" "$RUN_UID" "$RUN_GID" "$DISKS_DIR"
-    if [ "$DESKTOP_DISKS" = "yes" ]; then
-      printf "     Après un redémarrage, ouvrez votre session : vos disques USB reviennent à ce moment-là.\n"
-    fi
-  fi
+  print_final_message "$reconfigure" "$ip" "$rushes_path" "$added"
   printf "\nDossier d'installation : %s\n" "$INSTALL_DIR"
   printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"
   printf "Désinstaller  : curl -fsSL %s/install.sh | sudo bash -s -- --uninstall\n\n" "$RAW_BASE"
