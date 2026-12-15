@@ -42,7 +42,7 @@ sudo chown 65532:100 /CHEMIN/VERS/VOS/RUSHES
 2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : redémarrez le conteneur)*.
 3. Validez **`/main`** dans l'assistant. C'est prêt.
 
-👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md)
+👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
 
 ---
 

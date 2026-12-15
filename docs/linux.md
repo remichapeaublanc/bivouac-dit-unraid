@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `cd ~/bivouac && sudo docker compose restart`)*.
 3. Dans l'assistant, sélectionnez **`/main`** (disque interne) ou votre disque USB branché. C'est prêt.
 
-👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md)
+👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
 
 ---
 
