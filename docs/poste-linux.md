@@ -59,6 +59,8 @@ Tapez le mot de passe de votre compte, puis **Entrée**.
 2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
 3. Retirez la carte quand la fenêtre de l'application dit que vous pouvez le faire.
 
+**Caméra branchée en USB sur un poste Linux :** Linux peut oublier un fichier sans le signaler. Bivouac-DIT copie la caméra mais ne la dit jamais « Formatable ». Comptez les fichiers avant de formater, ou mettez la carte dans un lecteur.
+
 <details>
 <summary>Plan B</summary>
 
