@@ -33,20 +33,20 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 
 ---
 
-## Ancienne installation (avant la 0.19.34)
+## Ancienne installation (avant la 0.21.0)
 
 <details>
-<summary><strong>Message : « L'installation vient d'une ancienne version »</strong></summary>
+<summary><strong>Message : « Cette installation vient d'une ancienne version d'essai. »</strong></summary>
 
-Les dossiers du conteneur ont été renommés en `0.19.34` (`/appdata`, `/main`, `/disks`, `/shares`). La base n'est pas reprise automatiquement ; **vos rushes ne changent pas**.
+La `0.21.0` repart d'une base vide. **Vos rushes ne changent pas** ; les copies déjà faites ne s'affichent plus à l'écran.
 
-1. **Supprimez l'ancien conteneur** :
-   - **Unraid** : **DOCKER** › `bivouac-dit` › **Stop**, puis **Remove**.
-   - **Synology** : **Projet** › `bivouac-dit` › **Action** › **Arrêter**, puis **Supprimer**.
-   - **Linux / Mac** : `docker compose down` dans l'ancien dossier.
-2. **Refaites une installation neuve** (fiche de votre machine) :
-   - **Unraid** : prenez un dossier **vide** pour **Données / Data**.
-   - **Compose** : le nouveau fichier crée un volume neuf (`bivouac-appdata`) en laissant l'ancien (`bivouac-donnees`) de côté.
-3. Choisissez un nouveau code admin et pointez vers votre dossier de rushes existant.
+1. **Mettez l'ancienne base de côté** :
+   - **Unraid** : **DOCKER** › `bivouac-dit` › **Stop**. Dans le dossier **Données / Data**, déplacez ailleurs `bivouac.db`, `bivouac.db-wal`, `bivouac.db-shm`, `INSTALLATION` et le dossier `backups` *(un fichier absent est normal)*. Puis **Start**.
+   - **Linux, Raspberry Pi** : désinstallez en acceptant de supprimer les réglages ([fiche Linux](linux.md)), puis réinstallez.
+   - **Synology, Mac, Windows** : arrêtez le conteneur. Dans `docker-compose.yml`, remplacez `bivouac-appdata` par `bivouac-appdata-2` **aux deux endroits**, puis relancez.
+2. **Ouvrez la page web** : choisissez un nouveau code administrateur, puis le même dossier de rushes.
+3. **Sur chaque poste** : installez la dernière application (**Réglages › Postes**), puis ajoutez de nouveau le poste.
+
+Avant la `0.19.34`, les dossiers du conteneur avaient d'autres noms : supprimez l'ancien conteneur et refaites une installation neuve avec la fiche de votre machine.
 
 </details>

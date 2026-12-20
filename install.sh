@@ -25,15 +25,23 @@ ok()    { printf "\033[1;32m✓ %s\033[0m\n" "$1"; }
 warn()  { printf "\033[1;33m! %s\033[0m\n" "$1"; }
 err()   { printf "\033[1;31m✗ %s\033[0m\n" "$1" >&2; }
 
+apt_install_retry() {
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" </dev/null >/dev/null 2>&1 \
+    || { apt-get update -qq </dev/null >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" </dev/null >/dev/null 2>&1; } \
+    || true
+}
+
+# ask <question> [secret] : un second argument = saisie sans écho (mot de passe), suivie d'un saut de ligne.
 ask() {
-  local prompt="$1"
-  local reply=""
+  local prompt="$1" secret="${2:-}" reply=""
   if [ -r /dev/tty ]; then
     printf "%s" "$prompt" >/dev/tty
-    IFS= read -r reply </dev/tty || true
+    IFS= read -r${secret:+s} reply </dev/tty || true
+    [ -z "$secret" ] || printf "\n" >/dev/tty
   else
     printf "%s" "$prompt"
-    IFS= read -r reply || true
+    IFS= read -r${secret:+s} reply || true
+    [ -z "$secret" ] || printf "\n"
   fi
   printf "%s" "$reply"
 }
@@ -157,6 +165,12 @@ install_docker_ubuntu_derivative() {
     docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin </dev/null
 }
 
+compose_missing() {
+  err "Docker est installé mais 'docker compose' ne répond pas."
+  err "Essayez : sudo apt update && sudo apt install -y docker-compose-plugin"
+  exit 1
+}
+
 # Docker présent, Compose absent : on ajoute le seul paquet Compose, rien d'autre (aucun téléchargement hors du gestionnaire de paquets).
 install_compose_only() {
   info "Installation de Docker Compose..."
@@ -174,11 +188,7 @@ install_compose_only() {
       yum install -y -q docker-compose-plugin </dev/null >/dev/null 2>&1 || true
     fi
   fi
-  if ! docker compose version >/dev/null 2>&1; then
-    err "Docker est installé mais 'docker compose' ne répond pas."
-    err "Essayez : sudo apt update && sudo apt install -y docker-compose-plugin"
-    exit 1
-  fi
+  docker compose version >/dev/null 2>&1 || compose_missing
 }
 
 ensure_docker() {
@@ -220,11 +230,7 @@ ensure_docker() {
     systemctl enable --now docker >/dev/null 2>&1 || true
   fi
 
-  if ! docker compose version >/dev/null 2>&1; then
-    err "Docker est installé mais 'docker compose' ne répond pas."
-    err "Essayez : sudo apt update && sudo apt install -y docker-compose-plugin"
-    exit 1
-  fi
+  docker compose version >/dev/null 2>&1 || compose_missing
 
   if [ "$TARGET_USER" != "root" ]; then
     usermod -aG docker "$TARGET_USER" 2>/dev/null || true
@@ -271,6 +277,7 @@ human_fstype() {
 
 # Disques (pas partitions) qui portent /, /boot, /boot/efi ou le swap, un par ligne. Code 1 si on n'a pas pu trouver celui de « / » :
 # dans le doute, on ne propose rien.
+disks_of() { lsblk -srnpo NAME,TYPE "$1" 2>/dev/null | awk '$2=="disk"{print $1}'; }
 system_disks() {
   local mp src dev found=0
   for mp in / /boot /boot/efi; do
@@ -281,62 +288,55 @@ system_disks() {
       [ -n "$dev" ] || continue
       printf '%s\n' "$dev"
       [ "$mp" = "/" ] && found=1
-    done < <(lsblk -srnpo NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1}')
+    done < <(disks_of "$src")
   done
   if command -v swapon >/dev/null 2>&1; then
     while read -r src; do
       [ -n "$src" ] || continue
       while read -r dev; do
         [ -n "$dev" ] && printf '%s\n' "$dev"
-      done < <(lsblk -srnpo NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1}')
+      done < <(disks_of "$src")
     done < <(swapon --noheadings --raw --show=NAME 2>/dev/null || true)
   fi
   [ "$found" = "1" ]
 }
 
+udev_prop() { printf '%s\n' "$1" | awk -F= -v k="$2" '$1==k{print $2; exit}'; }
+
+# Partitions système (EFI, démarrage), exclues comme dans 99-bivouac-disques.rules
+is_system_part() {
+  case "$1" in rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) return 0 ;; esac
+  case "$2" in c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) return 0 ;; esac
+  return 1
+}
+
 # Partitions non USB qu'on peut proposer. Une ligne chacune : dev|uuid|nom|format|taille lisible.
 # Jamais : disque du système, partition montée, membre RAID/LVM/chiffré, swap, EFI, étiquettes système, 0 octet, optique, loop/zram/ram.
 list_other_partitions() {
-  command -v lsblk >/dev/null 2>&1 || return 0
-  command -v udevadm >/dev/null 2>&1 || return 0
-  command -v findmnt >/dev/null 2>&1 || return 0
-  local sysdisks
+  command -v lsblk >/dev/null 2>&1 && command -v udevadm >/dev/null 2>&1 && command -v findmnt >/dev/null 2>&1 || return 0
+  local sysdisks dev props bus usage label parttype uuid fstype bytes parent known
   sysdisks="$(system_disks)" || return 0
-
-  local dev props bus usage label parttype uuid fstype bytes parent known
   known=" $(accepted_uuids | tr '\n' ' ') "
   while IFS= read -r dev; do
     is_block_dev "$dev" || continue
     case "${dev##*/}" in loop*|zram*|ram*|sr*|fd*|nbd*|md*|dm-*) continue ;; esac
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
-    bus="$(printf '%s\n' "$props" | awk -F= '$1=="ID_BUS"{print $2; exit}')"
-    usage="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_USAGE"{print $2; exit}')"
-    [ "$bus" != "usb" ] && [ "$usage" = "filesystem" ] || continue
-    [ -z "$(printf '%s\n' "$props" | awk -F= '$1=="ID_CDROM"{print $2; exit}')" ] || continue
-
-    fstype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_TYPE"{print $2; exit}')"
-    case "$fstype" in
-      ''|linux_raid_member|LVM2_member|crypto_LUKS|zfs_member|swap|swsuspend|isw_raid_member|ddf_raid_member|bcache) continue ;;
-    esac
-    label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
-    case "$label" in
-      rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) continue ;;
-    esac
-    parttype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_PART_ENTRY_TYPE"{print $2; exit}')"
-    case "$parttype" in
-      c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) continue ;;
-    esac
-    uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
-    [[ "$uuid" =~ ^[A-Za-z0-9-]+$ ]] || continue
-    [[ "$known" == *" ${uuid} "* ]] && continue
-
+    bus="$(udev_prop "$props" ID_BUS)"
+    usage="$(udev_prop "$props" ID_FS_USAGE)"
+    [ "$bus" != "usb" ] && [ "$usage" = "filesystem" ] && [ -z "$(udev_prop "$props" ID_CDROM)" ] || continue
+    fstype="$(udev_prop "$props" ID_FS_TYPE)"
+    case "$fstype" in ''|linux_raid_member|LVM2_member|crypto_LUKS|zfs_member|swap|swsuspend|isw_raid_member|ddf_raid_member|bcache) continue ;; esac
+    label="$(udev_prop "$props" ID_FS_LABEL)"
+    parttype="$(udev_prop "$props" ID_PART_ENTRY_TYPE)"
+    is_system_part "$label" "$parttype" && continue
+    uuid="$(udev_prop "$props" ID_FS_UUID)"
+    [[ "$uuid" =~ ^[A-Za-z0-9-]+$ ]] && [[ "$known" != *" ${uuid} "* ]] || continue
     bytes="$(lsblk -bdnro SIZE "$dev" 2>/dev/null | head -n 1 || true)"
     [[ "$bytes" =~ ^[0-9]+$ ]] && [ "$bytes" -gt 0 ] || continue
     [ -z "$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)" ] || continue
     parent="$(lsblk -dnro PKNAME "$dev" 2>/dev/null | head -n 1 || true)"
     [ -n "$parent" ] && parent="/dev/${parent}" || parent="$dev"
     case $'\n'"$sysdisks"$'\n' in *$'\n'"$parent"$'\n'*) continue ;; esac
-
     if [[ "$label" != [A-Za-z0-9]* ]]; then label="$uuid"; fi
     printf '%s|%s|%s|%s|%s\n' "$dev" "$uuid" "$label" "$(human_fstype "$fstype")" "$(human_size "$bytes")"
   done < <(lsblk -rnpo NAME,TYPE 2>/dev/null | awk '$2=="part" || $2=="disk" {print $1}')
@@ -382,43 +382,27 @@ build_udev_rule() {
 # --- Détection des partitions USB (hors partitions système) -------------------
 # Affiche une ligne par partition USB : dev|uuid|label|fstype|size|mountpoint
 list_usb_partitions() {
-  command -v lsblk >/dev/null 2>&1 || return 0
-  command -v udevadm >/dev/null 2>&1 || return 0
-
+  command -v lsblk >/dev/null 2>&1 && command -v udevadm >/dev/null 2>&1 || return 0
   local dev props bus usage label parttype uuid fstype size mp extra
   extra="${BIVOUAC_EXTRA_UUIDS:-} $(accepted_uuids)"
   while IFS= read -r dev; do
     is_block_dev "$dev" || continue
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
-    bus="$(printf '%s\n' "$props" | awk -F= '$1=="ID_BUS"{print $2; exit}')"
-    usage="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_USAGE"{print $2; exit}')"
-    [ "$usage" = "filesystem" ] || continue
+    [ "$(udev_prop "$props" ID_FS_USAGE)" = "filesystem" ] || continue
+    bus="$(udev_prop "$props" ID_BUS)"
+    uuid="$(udev_prop "$props" ID_FS_UUID)"
     if [ "$bus" != "usb" ]; then
       # Disque non USB accepté à l'installation (D-9.88) : reconnu par son UUID seulement.
-      uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
       [ -n "$uuid" ] && [[ " ${extra} " == *" ${uuid} "* ]] || continue
     fi
-
-    label="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_LABEL"{print $2; exit}')"
-    case "$label" in
-      rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) continue ;;
-    esac
-    # Partitions système (EFI, démarrage), exclues comme dans 99-bivouac-disques.rules
-    parttype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_PART_ENTRY_TYPE"{print $2; exit}')"
-    case "$parttype" in
-      c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db1-96e7-fbcaf984b709|b921b045-1df0-41c3-af44-4c6f280d3fae) continue ;;
-    esac
-
-    uuid="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_UUID"{print $2; exit}')"
-    fstype="$(printf '%s\n' "$props" | awk -F= '$1=="ID_FS_TYPE"{print $2; exit}')"
+    label="$(udev_prop "$props" ID_FS_LABEL)"
+    parttype="$(udev_prop "$props" ID_PART_ENTRY_TYPE)"
+    is_system_part "$label" "$parttype" && continue
+    fstype="$(udev_prop "$props" ID_FS_TYPE)"
     size="$(lsblk -dnro SIZE "$dev" 2>/dev/null || echo "?")"
     mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
-
     # Ne jamais lister une partition système montée sur / ou /boot
-    case "$mp" in
-      /|/boot|/boot/*) continue ;;
-    esac
-
+    case "$mp" in /|/boot|/boot/*) continue ;; esac
     printf '%s|%s|%s|%s|%s|%s\n' "$dev" "$uuid" "$label" "$fstype" "$size" "$mp"
   done < <(lsblk -rnpo NAME,TYPE 2>/dev/null | awk '$2=="part" || $2=="disk" {print $1}')
 }
@@ -590,21 +574,6 @@ SHARES_UNIT_DIR="${BIVOUAC_UNIT_DIR:-/etc/systemd/system}"
 SHARES_TAB="${SHARES_CONF_DIR}/partages.fstab"
 SHARES_CRED_DIR="${SHARES_CONF_DIR}/partages"
 
-# Lecture d'un mot de passe sans écho.
-ask_secret() {
-  local prompt="$1" reply=""
-  if [ -r /dev/tty ]; then
-    printf "%s" "$prompt" >/dev/tty
-    IFS= read -rs reply </dev/tty || true
-    printf "\n" >/dev/tty
-  else
-    printf "%s" "$prompt"
-    IFS= read -rs reply || true
-    printf "\n"
-  fi
-  printf "%s" "$reply"
-}
-
 # Adresse saisie sous l'une des formes //hote/partage, smb://hote/partage, \\hote\partage, hote/partage
 # -> affiche //hote/partage[/sous-dossier] ; code 1 s'il manque l'hôte ou le partage.
 share_normalize_address() {
@@ -709,9 +678,7 @@ ensure_cifs_utils() {
   fi
   info "Installation de cifs-utils..."
   if command -v apt-get >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cifs-utils </dev/null >/dev/null 2>&1 \
-      || { apt-get update -qq </dev/null >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cifs-utils </dev/null >/dev/null 2>&1; } \
-      || true
+    apt_install_retry cifs-utils
   elif command -v dnf >/dev/null 2>&1; then
     dnf install -y -q cifs-utils </dev/null >/dev/null 2>&1 || true
   elif command -v zypper >/dev/null 2>&1; then
@@ -735,10 +702,7 @@ ensure_nls_utf8() {
   modprobe -n -q nls_utf8 >/dev/null 2>&1 && return 0
   command -v apt-get >/dev/null 2>&1 || return 0
   info "Installation de linux-modules-extra..."
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" </dev/null >/dev/null 2>&1 \
-    || { apt-get update -qq </dev/null >/dev/null 2>&1 \
-         && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" </dev/null >/dev/null 2>&1; } \
-    || true
+  apt_install_retry "linux-modules-extra-$(uname -r)"
   return 0
 }
 
@@ -850,7 +814,7 @@ add_network_share() {
       domain="${user%%\\*}"
       user="${user#*\\}"
     fi
-    pw="$(ask_secret "Mot de passe : ")"
+    pw="$(ask "Mot de passe : " secret)"
   fi
 
   base="$(share_make_name "$addr")"
@@ -880,7 +844,7 @@ add_network_share() {
       return 1
     fi
     if [ "$mode" = "login" ] && [[ "${out,,}" == *"permission denied"* || "$out" == *"error(13)"* ]]; then
-      pw="$(ask_secret "Mot de passe : ")"
+      pw="$(ask "Mot de passe : " secret)"
       share_write_cred "$name" "$user" "$pw" "$domain"
     fi
   done

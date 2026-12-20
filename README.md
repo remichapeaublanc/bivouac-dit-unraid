@@ -29,7 +29,7 @@
 
 ## Aide
 
-- [**Dépannage & ancienne installation (< 0.19.34) →**](docs/depannage.md)
+- [**Dépannage →**](docs/depannage.md)
 
 <details>
 <summary><strong>Infos techniques</strong></summary>
