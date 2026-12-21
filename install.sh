@@ -947,19 +947,6 @@ do_update() {
     exit 1
   fi
 
-  # PC avec bureau installé avant la 0.20.2 : les disques étaient réservés à Bivouac, on les rend au bureau.
-  if [ "$DESKTOP_DISKS" = "yes" ] && grep -qx '      - /mnt/disks:/disks:rslave' "${INSTALL_DIR}/docker-compose.yml"; then
-    (cd "$INSTALL_DIR" && docker compose down)
-    use_desktop_disks
-    local main_dir
-    main_dir="$(sed -nE 's|^      - "?([^"#]*):/main"?$|\1|p' "${INSTALL_DIR}/docker-compose.yml")"
-    [ -n "$main_dir" ] && give_to_user "$main_dir"
-    own_appdata
-    sed -i \
-      -e "s|^      - /mnt/disks:/disks:rslave\$|      - \"${DISKS_DIR}:/disks:rslave\"|" \
-      -e "s|^    container_name: bivouac-dit\$|&\n    user: \"${RUN_UID}:${RUN_GID}\"|" \
-      "${INSTALL_DIR}/docker-compose.yml"
-  fi
   [ "$DESKTOP_DISKS" = "yes" ] && grep -q '^    user: ' "${INSTALL_DIR}/docker-compose.yml" && give_present_disks_to_user
   ensure_shares_in_compose "${INSTALL_DIR}/docker-compose.yml"
   (cd "$INSTALL_DIR" && docker compose up -d)
@@ -1057,6 +1044,24 @@ server_is_configured() {
   local code
   code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:47100/login" 2>/dev/null || true)"
   [ "$code" = "200" ]
+}
+
+# Le serveur répond-il sur sa page web ? Toute réponse HTTP compte (assistant en attente ou serveur configuré).
+server_answers() {
+  local code
+  code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:47100/login" 2>/dev/null || true)"
+  [ -n "$code" ] && [ "$code" != "000" ]
+}
+
+# Attend au plus 60 s que le serveur réponde (règle 7.1).
+wait_server_ready() {
+  local tries=0
+  while [ "$tries" -lt 30 ]; do
+    if server_answers; then return 0; fi
+    sleep 2
+    tries=$((tries + 1))
+  done
+  return 1
 }
 
 shares_count() {
@@ -1279,21 +1284,25 @@ EOF
   own_appdata
   (cd "$INSTALL_DIR" && docker compose up -d)
 
-  # 5. Vérification rapide
-  sleep 2
-  local state
-  state="$(docker inspect -f '{{.State.Status}}' bivouac-dit 2>/dev/null || echo "inconnu")"
-  local ip
+  # 5. Vérification : « installé » seulement quand le serveur répond (60 s au plus)
+  info "Attente du serveur (60 secondes au plus)..."
+  local ready="non" ip
+  if wait_server_ready; then ready="oui"; fi
   ip="$(detect_ip)"
 
   printf "\n============================================================\n"
-  if [ "$state" = "running" ]; then
-    ok "Bivouac-DIT est installé et démarré !"
+  if [ "$ready" = "oui" ]; then
+    ok "Bivouac-DIT est installé et prêt !"
   else
-    warn "Le conteneur a été créé (état : ${state}). Vérifiez les logs avec : sudo docker logs bivouac-dit"
+    warn "Le serveur est malade : il ne répond pas après 60 secondes. Regardez les journaux avec : sudo docker logs bivouac-dit"
   fi
   printf "============================================================\n\n"
-  print_final_message "$reconfigure" "$ip" "$rushes_path" "$added"
+  if [ "$ready" = "oui" ]; then
+    print_final_message "$reconfigure" "$ip" "$rushes_path" "$added"
+    if [ "$mount_disks_in_compose" = "yes" ]; then
+      printf "\nTout le dossier des disques est accessible à Bivouac-DIT.\n"
+    fi
+  fi
   printf "\nDossier d'installation : %s\n" "$INSTALL_DIR"
   printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"
   printf "Désinstaller  : curl -fsSL %s/install.sh | sudo bash -s -- --uninstall\n\n" "$RAW_BASE"
