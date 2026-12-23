@@ -21,6 +21,8 @@
 | **Mac ou Windows** | Test ou petit tournage | [**Installer sur Mac / Windows →**](docs/mac-windows.md) |
 | **Autre NAS / Docker / VM** *(TrueNAS, OMV, Portainer…)* | Serveur dédié | [**Installer sur une autre machine →**](docs/autre-machine.md) |
 
+Pas d'Internet sur place ? [**Installer avec une clé USB →**](docs/sans-internet.md)
+
 ## Choisissez votre poste
 
 - [**Installer l'appli sur les postes Mac →**](docs/appli-mac.md)

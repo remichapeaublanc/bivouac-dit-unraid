@@ -24,10 +24,11 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 - **Unraid** : plugin **Unassigned Devices** installé + interrupteur **Automount** activé dans **MAIN**.
 - **PC Linux avec bureau** : ouvrez votre session et vérifiez que le disque apparaît dans votre gestionnaire de fichiers.
 - **Linux / Pi sans bureau** : débranchez le disque 3 secondes puis rebranchez-le. Vérifiez aussi `- /mnt/disks:/disks:rslave` dans `docker-compose.yml` et la règle `udev` (fait automatiquement par `install.sh`). Si le disque est en **ext4** : `sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE`.
-- **Synology** : ajoutez `- /volumeUSB1/usbshare:/disks` dans le YAML puis redémarrez le projet.
-- **Mac** : branchez le disque **avant** de démarrer le conteneur et déclarez-le dans `docker-compose.yml`.
+- **Synology** : ajoutez `- /volumeUSB1/usbshare:/disks/USB1` dans le YAML puis redémarrez le projet.
+- **Mac** : déclarez le disque dans `docker-compose.yml` ([fiche Mac](mac-windows.md), **Disque externe supplémentaire**), branchez-le, puis redémarrez Docker Desktop.
 
 ### L'appli Mac ne trouve pas le serveur
+- Serveur sur **Mac ou Windows** : c'est normal, entrez son adresse dans **Avancé** ([fiche Mac](mac-windows.md)).
 - Vérifiez que le Mac est sur le même réseau local, sinon entrez l'IP du serveur dans **Avancé**.
 - Vérifiez que les **deux premiers chiffres de version** concordent entre appli et serveur.
 

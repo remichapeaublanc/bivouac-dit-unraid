@@ -82,7 +82,7 @@ Vos réglages et votre base sont dans un volume Docker séparé (`bivouac-appdat
 Dans **Projet** › `bivouac-dit` › onglet **YAML**, ajoutez cette ligne juste sous celle des rushes (même retrait : 6 espaces), puis enregistrez et redémarrez :
 
 ```yaml
-      - /volumeUSB1/usbshare:/disks
+      - /volumeUSB1/usbshare:/disks/USB1
 ```
 
 </details>

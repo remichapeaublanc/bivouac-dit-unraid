@@ -11,6 +11,9 @@
 #
 # Désinstallation :
 #   curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --uninstall
+#
+# Sans Internet, depuis le dossier de la clé USB :
+#   sudo bash install.sh [--update | --uninstall]
 # ==============================================================================
 
 set -euo pipefail
@@ -18,12 +21,45 @@ set -euo pipefail
 BIVOUAC_REF="${BIVOUAC_REF:-main}"
 RAW_BASE="https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/${BIVOUAC_REF}"
 UDEV_RULE_DEST="/etc/udev/rules.d/99-bivouac-disques.rules"
+IMAGE="ghcr.io/remichapeaublanc/bivouac-dit:latest"
+
+# Lancé depuis la clé USB (l'image est à côté du script) : tout est pris dans ce dossier, rien sur Internet.
+KEY_DIR=""
+KEY_DEV=""
+if [ -f "${BASH_SOURCE[0]:-}" ]; then
+  KEY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ -f "${KEY_DIR}/bivouac-dit-amd64.tar" ]; then
+    KEY_DEV="$(findmnt -rn -o SOURCE -T "$KEY_DIR" 2>/dev/null | head -n 1 || true)"
+  else
+    KEY_DIR=""
+  fi
+fi
 
 # --- Fonctions d'affichage ----------------------------------------------------
 info()  { printf "\n\033[1;34m▸ %s\033[0m\n" "$1"; }
 ok()    { printf "\033[1;32m✓ %s\033[0m\n" "$1"; }
 warn()  { printf "\033[1;33m! %s\033[0m\n" "$1"; }
 err()   { printf "\033[1;31m✗ %s\033[0m\n" "$1" >&2; }
+
+get_image() {
+  if [ -n "$KEY_DIR" ]; then
+    docker load --input "${KEY_DIR}/bivouac-dit-$(docker version --format '{{.Server.Arch}}').tar"
+  else
+    docker pull "$IMAGE"
+  fi
+}
+
+# get_file <nom> <destination>
+get_file() {
+  if [ -n "$KEY_DIR" ]; then
+    cp "${KEY_DIR}/$1" "$2"
+  else
+    curl -fsSL -o "$2" "${RAW_BASE}/$1"
+  fi
+}
+
+# L'image est déjà là (get_image) : jamais de téléchargement au démarrage, même si le fichier Compose le demande.
+compose_up() { (cd "$INSTALL_DIR" && docker compose up -d --pull never); }
 
 apt_install_retry() {
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" </dev/null >/dev/null 2>&1 \
@@ -70,7 +106,11 @@ fi
 
 if [ "${BIVOUAC_SOURCE_ONLY:-}" != "1" ] && [ "${EUID:-$(id -u)}" -ne 0 ]; then
   err "Ce script doit être lancé avec sudo :"
-  printf "  curl -fsSL %s/install.sh | sudo bash\n" "$RAW_BASE" >&2
+  if [ -n "$KEY_DIR" ]; then
+    printf "  sudo bash install.sh\n" >&2
+  else
+    printf "  curl -fsSL %s/install.sh | sudo bash\n" "$RAW_BASE" >&2
+  fi
   exit 1
 fi
 
@@ -195,6 +235,11 @@ ensure_docker() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     ok "Docker et Docker Compose sont déjà installés."
     return 0
+  fi
+
+  if [ -n "$KEY_DIR" ]; then
+    err "Docker manque sur cette machine. Installez-le avec Internet, puis recommencez."
+    exit 1
   fi
 
   # Docker est là, seul Compose manque : on n'installe QUE Compose (réinstaller Docker redémarre le démon
@@ -386,7 +431,7 @@ list_usb_partitions() {
   local dev props bus usage label parttype uuid fstype size mp extra
   extra="${BIVOUAC_EXTRA_UUIDS:-} $(accepted_uuids)"
   while IFS= read -r dev; do
-    is_block_dev "$dev" || continue
+    is_block_dev "$dev" && [ "$dev" != "$KEY_DEV" ] || continue
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
     [ "$(udev_prop "$props" ID_FS_USAGE)" = "filesystem" ] || continue
     bus="$(udev_prop "$props" ID_BUS)"
@@ -488,10 +533,15 @@ use_desktop_disks() {
   return 0
 }
 
+# Le dossier de la machine où le conteneur (démarré ou non) range ses réglages et sa base.
+appdata_dir() {
+  docker inspect -f '{{range .Mounts}}{{if eq .Destination "/appdata"}}{{.Source}}{{end}}{{end}}' bivouac-dit 2>/dev/null || true
+}
+
 # La base de réglages (volume Docker) doit appartenir au compte qui fait tourner Bivouac-DIT.
 own_appdata() {
   local data
-  data="$(docker volume inspect -f '{{.Mountpoint}}' bivouac-dit_bivouac-appdata)"
+  data="$(appdata_dir)"
   chown -R "${RUN_UID}:${RUN_GID}" "$data"
 }
 
@@ -542,7 +592,7 @@ install_udev_usb() {
 
   local tmp_rule
   tmp_rule="$(mktemp)"
-  curl -fsSL -o "$tmp_rule" "${RAW_BASE}/99-bivouac-disques.rules"
+  get_file 99-bivouac-disques.rules "$tmp_rule"
 
   # shellcheck disable=SC2086
   build_udev_rule "$tmp_rule" "$UDEV_RULE_DEST" $keep $new
@@ -919,37 +969,36 @@ do_update() {
   (cd "$INSTALL_DIR" && docker compose stop)
 
   # Sauvegarde des réglages (/appdata)
-  local vol_name
-  vol_name="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)bivouac-appdata$' | head -n 1 || true)"
-  if [ -n "$vol_name" ]; then
-    local backup_base="${TARGET_HOME:-/root}"
-    local backup_dir="${backup_base}/bivouac-sauvegarde-$(date +%F-%H%M)"
+  local data
+  data="$(appdata_dir)"
+  if [ -n "$data" ]; then
+    local backup_dir
+    backup_dir="${TARGET_HOME:-/root}/bivouac-sauvegarde-$(date +%F-%H%M)"
     info "Sauvegarde de vos réglages et de la base dans ${backup_dir}..."
-    mkdir -p "$backup_dir"
-    if docker run --rm --volume "${vol_name}:/appdata:ro" --volume "${backup_dir}:/out" alpine cp -a /appdata /out; then
+    if mkdir -p "$backup_dir" && cp -a "$data" "${backup_dir}/appdata"; then
       if [ "$TARGET_USER" != "root" ]; then
         chown -R "${TARGET_USER}:${TARGET_GROUP}" "$backup_dir" 2>/dev/null || true
       fi
       ok "Sauvegarde réussie : ${backup_dir}"
     else
-      warn "Impossible de sauvegarder automatiquement (image alpine non téléchargeable hors-ligne ?)."
+      warn "Sauvegarde impossible."
       if ! ask_yes_no "Continuer la mise à jour sans nouvelle sauvegarde ?" "N"; then
-        (cd "$INSTALL_DIR" && docker compose up -d)
+        compose_up
         exit 1
       fi
     fi
   fi
 
-  info "Téléchargement de la dernière version..."
-  if ! (cd "$INSTALL_DIR" && docker compose pull); then
-    # Sans Internet : l'ancienne version repart.
-    (cd "$INSTALL_DIR" && docker compose up -d)
+  info "Récupération de la nouvelle version..."
+  if ! get_image; then
+    # L'ancienne version repart telle quelle : une image abîmée peut déjà porter son nom.
+    docker start bivouac-dit >/dev/null
     exit 1
   fi
 
   [ "$DESKTOP_DISKS" = "yes" ] && grep -q '^    user: ' "${INSTALL_DIR}/docker-compose.yml" && give_present_disks_to_user
   ensure_shares_in_compose "${INSTALL_DIR}/docker-compose.yml"
-  (cd "$INSTALL_DIR" && docker compose up -d)
+  compose_up
 
   local ip
   ip="$(detect_ip)"
@@ -1033,25 +1082,24 @@ add_shares_to_existing() {
   add_network_shares_loop
   if shares_table_has_lines; then
     ensure_shares_in_compose "${INSTALL_DIR}/docker-compose.yml"
-    (cd "$INSTALL_DIR" && docker compose up -d)
+    compose_up
     ok "Partages réseau prêts."
   fi
 }
 
-# Le serveur déjà installé a-t-il son code administrateur ? Preuve : sa page /login répond 200 (en attente de
-# l'assistant, ou en secours, elle renvoie ailleurs). Injoignable ou doute : non, donc la fin d'une première installation.
-server_is_configured() {
-  local code
-  code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:47100/login" 2>/dev/null || true)"
-  [ "$code" = "200" ]
+# Code HTTP de la page /login du serveur ; vide s'il ne répond pas. Sans curl : une machine installée par clé USB ne l'a pas toujours.
+login_code() {
+  timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/47100
+    printf "GET /login HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n" >&3
+    read -r _ code _ <&3 && printf "%s" "$code"' 2>/dev/null || true
 }
 
+# Le serveur déjà installé a-t-il son code administrateur ? Preuve : sa page /login répond 200 (en attente de
+# l'assistant, ou en secours, elle renvoie ailleurs). Injoignable ou doute : non, donc la fin d'une première installation.
+server_is_configured() { [ "$(login_code)" = "200" ]; }
+
 # Le serveur répond-il sur sa page web ? Toute réponse HTTP compte (assistant en attente ou serveur configuré).
-server_answers() {
-  local code
-  code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:47100/login" 2>/dev/null || true)"
-  [ -n "$code" ] && [ "$code" != "000" ]
-}
+server_answers() { [ -n "$(login_code)" ]; }
 
 # Attend au plus 60 s que le serveur réponde (règle 7.1).
 wait_server_ready() {
@@ -1196,7 +1244,7 @@ do_install() {
   local mount_disks_in_compose="no"
   if [ "$DESKTOP_DISKS" = "yes" ]; then
     if docker inspect bivouac-dit >/dev/null 2>&1; then
-      docker pull ghcr.io/remichapeaublanc/bivouac-dit:latest
+      get_image
       docker stop -t 40 bivouac-dit >/dev/null
       docker rm bivouac-dit >/dev/null
     fi
@@ -1279,10 +1327,11 @@ EOF
   ok "Configuration écrite : ${INSTALL_DIR}/docker-compose.yml"
 
   # 4. Téléchargement et démarrage
-  info "Téléchargement et démarrage de Bivouac-DIT..."
-  (cd "$INSTALL_DIR" && docker compose pull && docker compose create)
+  info "Récupération et démarrage de Bivouac-DIT..."
+  get_image
+  (cd "$INSTALL_DIR" && docker compose create --pull never)
   own_appdata
-  (cd "$INSTALL_DIR" && docker compose up -d)
+  compose_up
 
   # 5. Vérification : « installé » seulement quand le serveur répond (60 s au plus)
   info "Attente du serveur (60 secondes au plus)..."
@@ -1304,8 +1353,12 @@ EOF
     fi
   fi
   printf "\nDossier d'installation : %s\n" "$INSTALL_DIR"
-  printf "Mettre à jour : curl -fsSL %s/install.sh | sudo bash -s -- --update\n" "$RAW_BASE"
-  printf "Désinstaller  : curl -fsSL %s/install.sh | sudo bash -s -- --uninstall\n\n" "$RAW_BASE"
+  local again="curl -fsSL ${RAW_BASE}/install.sh | sudo bash -s --"
+  if [ -n "$KEY_DIR" ]; then
+    again="sudo bash \"${KEY_DIR}/install.sh\""
+  fi
+  printf "Mettre à jour : %s --update\n" "$again"
+  printf "Désinstaller  : %s --uninstall\n\n" "$again"
 }
 
 if [ "${BIVOUAC_SOURCE_ONLY:-}" = "1" ]; then

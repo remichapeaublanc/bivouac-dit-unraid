@@ -9,6 +9,7 @@ Choisissez le guide correspondant à votre machine :
 - [**Synology (Container Manager)**](docs/synology.md)
 - [**Mac ou Windows (Docker Desktop)**](docs/mac-windows.md)
 - [**Autre machine (autre NAS, Portainer, VM…)**](docs/autre-machine.md)
+- [**Sans Internet, avec une clé USB**](docs/sans-internet.md)
 
 Une fois le serveur installé :
 

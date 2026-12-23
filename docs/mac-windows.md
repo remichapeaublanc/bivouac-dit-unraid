@@ -34,6 +34,8 @@ curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/remichapeaubl
 docker compose up -d
 ```
 
+Si macOS demande l'accès aux volumes amovibles pour Docker, cliquez **Autoriser**.
+
 ## Installation sur Windows
 
 <details>
@@ -55,6 +57,7 @@ docker compose up -d
 1. Ouvrez **`http://localhost:47100`**.
 2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `cd ~/bivouac && docker compose restart`)*.
 3. Validez **`/main`** dans l'assistant. C'est prêt.
+4. L'appli des postes ne trouve pas seule ce serveur : cliquez **Avancé** et entrez son adresse. Sur le même ordinateur : `127.0.0.1`. Sur un autre poste : l'adresse IP de l'ordinateur serveur (Mac : **Réglages Système › Réseau**).
 
 👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
 
@@ -65,11 +68,20 @@ docker compose up -d
 <details>
 <summary><strong>Disque externe supplémentaire (Mac)</strong></summary>
 
-Branchez le disque **avant** le démarrage, ajoutez cette ligne dans `~/bivouac/docker-compose.yml` sous celle des rushes (6 espaces) puis relancez `docker compose up -d` :
+Branchez le disque, ajoutez cette ligne dans `~/bivouac/docker-compose.yml` sous celle des rushes (6 espaces, une ligne par disque) puis relancez `docker compose up -d`. Écrivez le nom du disque aux **deux** endroits :
 
 ```yaml
-      - /Volumes/NOM-DU-DISQUE:/disks
+      - /Volumes/NOM-DU-DISQUE:/disks/NOM-DU-DISQUE
 ```
+
+Si le nom contient une espace, mettez la ligne entre guillemets : `- "/Volumes/MON DISQUE:/disks/MON DISQUE"`.
+
+</details>
+
+<details>
+<summary><strong>Disque débranché puis rebranché</strong></summary>
+
+Branchez tous les disques, puis redémarrez Docker Desktop : icône baleine › **Restart**. Faites de même si le serveur ne démarre pas après l'allumage de l'ordinateur.
 
 </details>
 
