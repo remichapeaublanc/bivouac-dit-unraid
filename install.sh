@@ -1130,9 +1130,9 @@ print_final_message() {
   else
     printf " (dans les 30 minutes) :\n\n   http://%s:47100\n\n" "$ip"
     printf "Ensuite :\n"
-    printf "  1. Choisissez votre code administrateur (4 caractères minimum) et notez-le.\n"
+    printf "  1. Choisissez votre code administrateur (4 caractères minimum), notez-le et tapez votre nom.\n"
     if [ -n "$rushes" ]; then
-      printf "  2. Dans l'assistant, sélectionnez /main comme dossier des rushes.\n"
+      printf "  2. Dans l'assistant, nommez le projet, choisissez le fuseau horaire, cochez Rushes, puis Créer.\n"
     else
       printf "  2. Branchez votre disque USB puis choisissez-le dans l'assistant.\n"
       printf "     (Si le disque est formaté en ext4 : sudo chown %s:%s %s/NOM-DU-DISQUE)\n" "$RUN_UID" "$RUN_GID" "$DISKS_DIR"

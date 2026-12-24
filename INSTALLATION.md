@@ -16,4 +16,4 @@ Une fois le serveur installé :
 - [**Installer l'appli sur les postes Mac**](docs/appli-mac.md)
 - [**Installer l'appli sur les postes Linux**](docs/poste-linux.md)
 - [**Installer l'appli sur les postes Android**](docs/poste-android.md)
-- [**Dépannage & ancienne installation (< 0.21.0)**](docs/depannage.md)
+- [**Dépannage, version précédente et ancienne installation**](docs/depannage.md)

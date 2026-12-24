@@ -89,14 +89,17 @@ cp bivouac-dit.xml /boot/config/plugins/dockerMan/templates-user/my-bivouac-dit.
 ## 3. Premier démarrage
 
 1. Ouvrez `http://ADRESSE-DU-SERVEUR:47100` (sur le Mac serveur : `http://localhost:47100`).
-2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le.
-3. Suivez l'assistant. C'est prêt.
+2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.), notez-le, tapez **Votre nom**, puis **Continuer**.
+3. Tapez le **Nom** du projet, choisissez le **Fuseau horaire**, cochez **Rushes**, puis cliquez **Créer**.
+4. Cliquez **Terminer** : c'est prêt.
 
 ## 4. Installer les postes
 
-- **Mac, Windows, Android** : sur le poste, ouvrez la page web du serveur, puis **Réglages › Postes** › **Télécharger l'application**.
+- **Mac, Android** : sur le poste, ouvrez la page web du serveur, puis **Réglages › Postes** › **Télécharger l'application**. L'appli Windows n'est pas encore vérifiée.
 - **Serveur sur Mac ou Windows** : dans l'appli, cliquez **Avancé** et entrez l'adresse du serveur (sur le même ordinateur : `127.0.0.1`).
 - **Linux** : ouvrez `Bivouac-DIT-Linux-amd64.deb` sur la clé (PC ARM : `Bivouac-DIT-Linux-arm64.deb`).
+
+Puis, sur chaque poste : lancez **Bivouac-DIT**, cliquez votre serveur, tapez le **Code** (DIT ou administrateur) et le **Nom du poste**, puis **Ajouter ce poste**.
 
 ## Mettre à jour sans Internet
 

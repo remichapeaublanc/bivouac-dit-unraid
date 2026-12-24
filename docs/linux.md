@@ -22,10 +22,11 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 ## 2. Premier démarrage
 
 1. Ouvrez l'adresse affichée à la fin (ex. `http://192.168.1.42:47100` — sinon `hostname -I` pour la retrouver).
-2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `cd ~/bivouac && sudo docker compose restart`)*.
-3. Dans l'assistant, sélectionnez **`/main`** (disque interne) ou votre disque USB branché. C'est prêt.
+2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.), notez-le, tapez **Votre nom**, puis **Continuer** *(passé 30 min : `cd ~/bivouac && sudo docker compose restart`)*.
+3. Tapez le **Nom** du projet, choisissez le **Fuseau horaire**, cochez **Rushes** (disque interne) ou votre disque USB, puis cliquez **Créer**.
+4. Cliquez **Terminer** : c'est prêt.
 
-👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
+👉 Suite : [**installer l'appli sur les postes Mac, Linux ou Android**](../README.md#choisissez-votre-poste)
 
 ---
 

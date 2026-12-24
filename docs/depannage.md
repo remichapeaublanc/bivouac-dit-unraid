@@ -27,10 +27,27 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 - **Synology** : ajoutez `- /volumeUSB1/usbshare:/disks/USB1` dans le YAML puis redémarrez le projet.
 - **Mac** : déclarez le disque dans `docker-compose.yml` ([fiche Mac](mac-windows.md), **Disque externe supplémentaire**), branchez-le, puis redémarrez Docker Desktop.
 
-### L'appli Mac ne trouve pas le serveur
+### L'appli d'un poste ne trouve pas le serveur
 - Serveur sur **Mac ou Windows** : c'est normal, entrez son adresse dans **Avancé** ([fiche Mac](mac-windows.md)).
-- Vérifiez que le Mac est sur le même réseau local, sinon entrez l'IP du serveur dans **Avancé**.
+- Vérifiez que le poste est sur le même réseau local, sinon entrez l'IP du serveur dans **Avancé**.
 - Vérifiez que les **deux premiers chiffres de version** concordent entre appli et serveur.
+
+## Revenir à la version précédente
+
+Après le message **« La mise à jour des réglages et projets a échoué. »**, remettez la version d'avant. Vos rushes ne changent pas. Son numéro (ex. `0.22.2`) est sur la [page des versions](https://github.com/remichapeaublanc/bivouac-dit-unraid/releases).
+
+- **Unraid** : **DOCKER** › icône `bivouac-dit` › **Edit**, champ **Repository** : remplacez `:latest` par `:NUMERO`, puis **Apply**.
+- **Synology** : **Projet** › `bivouac-dit` › **Action** › **Arrêter**. Onglet **YAML** : à la ligne `image:`, remplacez `:latest` par `:NUMERO`, puis **Action** › **Créer**.
+- **Linux, Raspberry Pi** : ouvrez le fichier, remplacez `:latest` par `:NUMERO` à la ligne `image:`, enregistrez (**Ctrl+O**, **Entrée**, **Ctrl+X**), puis relancez :
+
+```bash
+cd ~/bivouac && sudo nano docker-compose.yml
+sudo docker compose pull && sudo docker compose up -d
+```
+
+- **Mac, Windows** : dans `docker-compose.yml`, remplacez `:latest` par `:NUMERO` à la ligne `image:`, puis `docker compose pull && docker compose up -d`.
+
+Si la page dit ensuite « Ces réglages viennent d'une version plus récente. », remettez `:latest`.
 
 ---
 

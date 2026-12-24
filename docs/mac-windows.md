@@ -55,11 +55,13 @@ docker compose up -d
 ## Premier démarrage
 
 1. Ouvrez **`http://localhost:47100`**.
-2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : `cd ~/bivouac && docker compose restart`)*.
-3. Validez **`/main`** dans l'assistant. C'est prêt.
-4. L'appli des postes ne trouve pas seule ce serveur : cliquez **Avancé** et entrez son adresse. Sur le même ordinateur : `127.0.0.1`. Sur un autre poste : l'adresse IP de l'ordinateur serveur (Mac : **Réglages Système › Réseau**).
+2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.), notez-le, tapez **Votre nom**, puis **Continuer** *(passé 30 min : `cd ~/bivouac && docker compose restart`)*.
+3. Tapez le **Nom** du projet, choisissez le **Fuseau horaire**, cochez **Rushes**, puis cliquez **Créer**.
+4. Cliquez **Terminer** : c'est prêt.
 
-👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
+👉 Suite : [**installer l'appli sur les postes Mac, Linux ou Android**](../README.md#choisissez-votre-poste)
+
+L'appli des postes ne trouve pas seule ce serveur : cliquez **Avancé** et entrez son adresse. Sur le même ordinateur : `127.0.0.1`. Sur un autre poste : l'adresse IP de l'ordinateur serveur (Mac : **Réglages Système › Réseau**).
 
 ---
 

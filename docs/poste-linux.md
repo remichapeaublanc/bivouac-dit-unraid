@@ -2,7 +2,7 @@
 
 [← Accueil](../README.md)
 
-À installer sur chaque PC Linux qui décharge les cartes, une fois le serveur démarré. L'application **Bivouac-DIT** surveille les cartes branchées, les envoie au serveur et vous dit quand les retirer.
+À installer sur chaque PC Linux qui décharge les cartes, une fois le serveur démarré. L'application **Bivouac-DIT** surveille les cartes branchées et les envoie au serveur.
 
 *(Ce n'est pas le serveur : pour installer le serveur sur Linux, voir [Linux ou Raspberry Pi](linux.md).)*
 
@@ -51,23 +51,23 @@ Tapez le mot de passe de votre compte, puis **Entrée**.
 
 1. Ouvrez le menu des applications et lancez **Bivouac-DIT**.
 2. Cliquez votre serveur dans **Serveurs trouvés sur le réseau**.
-3. Choisissez le **Rôle**, tapez le **Code du rôle** et le **Nom du poste**, puis cliquez **Ajouter ce poste**.
+3. Tapez le **Code** (DIT ou administrateur) et le **Nom du poste**, puis cliquez **Ajouter ce poste**. Sans code, le poste apparaît **En attente** : cliquez **Accepter** dans **Réglages › Postes**.
 
 ## Premier démarrage et résultat visible
 
-1. Sur la page web du serveur, **Réglages › Postes** : votre PC apparaît dans la liste des postes.
-2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
-3. Retirez la carte quand la fenêtre de l'application dit que vous pouvez le faire.
+1. Sur la page web du serveur, **Réglages › Postes** : votre poste apparaît dans la liste.
+2. Branchez une carte sur le poste. Sur la page web, **Import**, sous **Cartes branchées**, cliquez **Import**.
+3. Retirez la carte quand la page **Import** la dit **Éjectable** ou **Formatable**.
 
 **Caméra branchée en USB sur un poste Linux :** Linux peut oublier un fichier sans le signaler. Bivouac-DIT copie la caméra mais ne la dit jamais « Formatable ». Comptez les fichiers avant de formater, ou mettez la carte dans un lecteur.
 
 <details>
 <summary>Plan B</summary>
 
-- **Le serveur n'apparaît pas** : cliquez **Avancé**, puis tapez l'adresse du serveur, lue sur sa page web dans **Réglages › Postes**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
-- **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 3 avec le code du DIT ou de l'administrateur.
-- **Mettre à jour** : refaites les étapes 1 et 2 avec le nouveau fichier.
-- **Désinstaller** : retirez le poste dans **Réglages › Postes**, puis dans un terminal :
+- **Le serveur n'apparaît pas** : cliquez **Avancé**, puis tapez son adresse, lue sur sa page web dans **Réglages › Postes**, ligne **Adresse du serveur** (ex. `192.168.1.42:47200`).
+- **« Code refusé. Vérifiez le code. »** : tapez le code du DIT ou de l'administrateur.
+- **Mettre à jour** : quand le serveur est plus récent, le bas de la fenêtre dit **Nouvelle version : …**. Cliquez **Mettre à jour**, puis tapez le mot de passe de votre compte. Rien ne part pendant une copie : le bouton est grisé.
+- **Désinstaller** : cliquez **Oublier** sur le poste dans **Réglages › Postes**, puis dans un terminal :
 
   ```bash
   sudo apt remove bivouac-dit
@@ -107,15 +107,13 @@ chmod +x bivouac-agent
 
 ### 2. Relier le poste au serveur
 
-Remplacez `dit` par `admin` si vous avez le code administrateur :
-
 ```bash
 cd ~/bivouac-poste
 mkdir -p etat
-./bivouac-agent pair --role dit --state "$HOME/bivouac-poste/etat"
+./bivouac-agent pair --state "$HOME/bivouac-poste/etat"
 ```
 
-Le programme cherche le serveur sur le réseau. Quand il le propose, tapez **Entrée**. Si plusieurs serveurs sont trouvés, tapez le numéro du vôtre. Si vous lancez la commande depuis un script (sans terminal pour répondre), elle montre le serveur trouvé puis s'arrête : relancez-la avec `--server`. Tapez ensuite le **code** du rôle choisi, puis **Entrée**. Le terminal affiche **Poste ajouté.**
+Le programme cherche le serveur sur le réseau. Quand il le propose, tapez **Entrée**. Si plusieurs serveurs sont trouvés, tapez le numéro du vôtre. Si vous lancez la commande depuis un script (sans terminal pour répondre), elle montre le serveur trouvé puis s'arrête : relancez-la avec `--server`. Tapez ensuite le **code** (DIT ou administrateur), puis **Entrée**. Le terminal affiche **Poste ajouté.** Sans code, le poste apparaît **En attente** : cliquez **Accepter** dans **Réglages › Postes**.
 
 <details>
 <summary>Le serveur n'est pas trouvé</summary>
@@ -123,7 +121,7 @@ Le programme cherche le serveur sur le réseau. Quand il le propose, tapez **Ent
 Remplacez `ADRESSE` par l'adresse du serveur (ex. `192.168.1.42:47200`) :
 
 ```bash
-./bivouac-agent pair --server ADRESSE --role dit --state "$HOME/bivouac-poste/etat"
+./bivouac-agent pair --server ADRESSE --state "$HOME/bivouac-poste/etat"
 ```
 
 </details>
@@ -141,8 +139,8 @@ Laissez cette fenêtre ouverte pendant le tournage.
 
 ### Premier démarrage et résultat visible
 
-1. Sur la page web du serveur, **Réglages › Postes** : votre PC apparaît dans la liste des postes.
-2. Branchez une carte sur le PC : elle apparaît dans **Import**, sous **Cartes en cours**.
+1. Sur la page web du serveur, **Réglages › Postes** : votre poste apparaît dans la liste.
+2. Branchez une carte sur le poste. Sur la page web, **Import**, sous **Cartes branchées**, cliquez **Import**.
 3. À la fin de la copie, le PC démonte la carte. Retirez-la ensuite du lecteur. Si vous cliquez sur **Revérifier** sur le serveur, le PC démonte puis remonte la carte pour la relire : laissez-la branchée.
 
 Le PC ne se met pas en veille pendant un envoi.
@@ -157,10 +155,10 @@ Le PC ne se met pas en veille pendant un envoi.
 
 **Plan B**
 
-- **Le serveur refuse le code** : chaque rôle a son code, et le code du monteur n'ajoute pas de poste. Reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
+- **« Ce serveur n'accepte pas ce code. »** : reprenez l'étape 2 avec le code du DIT ou de l'administrateur.
 - **Le serveur ne répond pas** : vérifiez l'adresse (le port est `47200`) si vous l'avez écrite, que le PC et le serveur sont sur le même réseau, puis reprenez l'étape 2.
 - **Mettre à jour** : le poste et le serveur doivent avoir les **deux mêmes premiers chiffres** de version (ex. `0.19.x`). Refaites l'étape 1, puis l'étape 3.
-- **Désinstaller** : retirez le poste dans **Réglages › Postes**, puis supprimez le dossier `~/bivouac-poste`.
+- **Désinstaller** : cliquez **Oublier** sur le poste dans **Réglages › Postes**, puis supprimez le dossier `~/bivouac-poste`.
 
 </details>
 

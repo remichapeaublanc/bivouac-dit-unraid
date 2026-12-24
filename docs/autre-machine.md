@@ -39,10 +39,11 @@ sudo chown 65532:100 /CHEMIN/VERS/VOS/RUSHES
 ## 3. Premier démarrage
 
 1. Ouvrez **`http://IP-DE-LA-MACHINE:47100`**.
-2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.) et notez-le *(passé 30 min : redémarrez le conteneur)*.
-3. Validez **`/main`** dans l'assistant. C'est prêt.
+2. Dans les **30 minutes**, choisissez votre **code administrateur** (4 caractères min.), notez-le, tapez **Votre nom**, puis **Continuer** *(passé 30 min : redémarrez le conteneur)*.
+3. Tapez le **Nom** du projet, choisissez le **Fuseau horaire**, cochez **Rushes**, puis cliquez **Créer**.
+4. Cliquez **Terminer** : c'est prêt.
 
-👉 Suite : [**Installer l'appli sur les postes Mac**](appli-mac.md) ou [**sur les postes Linux**](poste-linux.md)
+👉 Suite : [**installer l'appli sur les postes Mac, Linux ou Android**](../README.md#choisissez-votre-poste)
 
 ---
 
