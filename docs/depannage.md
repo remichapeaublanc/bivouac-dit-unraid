@@ -23,9 +23,12 @@ Redémarrez simplement le conteneur pour ouvrir une nouvelle fenêtre de 30 minu
 ### Mon disque USB n'apparaît pas
 - **Unraid** : plugin **Unassigned Devices** installé + interrupteur **Automount** activé dans **MAIN**.
 - **PC Linux avec bureau** : ouvrez votre session et vérifiez que le disque apparaît dans votre gestionnaire de fichiers.
-- **Linux / Pi sans bureau** : débranchez le disque 3 secondes puis rebranchez-le. Vérifiez aussi `- /mnt/disks:/disks:rslave` dans `docker-compose.yml` et la règle `udev` (fait automatiquement par `install.sh`). Si le disque est en **ext4** : `sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE`.
+- **Linux / Pi sans bureau** : débranchez le disque 3 secondes puis rebranchez-le. Vérifiez aussi `- /mnt/disks:/disks:rslave` dans `docker-compose.yml` et la règle `udev` (fait automatiquement par `install.sh`). Si le disque est en **ext4** : relancez la [commande d'installation](linux.md#1-installer-1-commande-guidée), choisissez **Reconfigurer l'installation**, puis répondez oui à **L'ouvrir ?**.
 - **Synology** : ajoutez `- /volumeUSB1/usbshare:/disks/USB1` dans le YAML puis redémarrez le projet.
 - **Mac** : déclarez le disque dans `docker-compose.yml` ([fiche Mac](mac-windows.md), **Disque externe supplémentaire**), branchez-le, puis redémarrez Docker Desktop.
+
+### Le Raspberry Pi ne redémarre pas après une coupure de courant
+Débranchez le disque USB, démarrez le Pi, puis rebranchez le disque.
 
 ### L'appli d'un poste ne trouve pas le serveur
 - Serveur sur **Mac ou Windows** : c'est normal, entrez son adresse dans **Avancé** ([fiche Mac](mac-windows.md)).

@@ -9,7 +9,7 @@
 ## Prérequis
 
 - Le serveur est démarré et vous connaissez son **code DIT** ou son **code administrateur**.
-- Un PC avec **Linux Mint 22**, **Ubuntu 24.04** ou plus récent, avec son bureau.
+- Un PC avec **Ubuntu 22.04**, **Linux Mint 21**, **Debian 12** ou plus récent, avec son bureau.
 - Le PC et le serveur sont sur le même réseau.
 
 ## 1. Télécharger l'application
@@ -53,6 +53,8 @@ Tapez le mot de passe de votre compte, puis **Entrée**.
 2. Cliquez votre serveur dans **Serveurs trouvés sur le réseau**.
 3. Tapez le **Code** (DIT ou administrateur) et le **Nom du poste**, puis cliquez **Ajouter ce poste**. Sans code, le poste apparaît **En attente** : cliquez **Accepter** dans **Réglages › Postes**.
 
+L'appli s'ouvre ensuite toute seule au démarrage de l'ordinateur, en icône. Pour l'éviter, dans **Réglages** de l'appli, décochez **Ouvrir au démarrage de l'ordinateur**.
+
 ## Premier démarrage et résultat visible
 
 1. Sur la page web du serveur, **Réglages › Postes** : votre poste apparaît dans la liste.
@@ -76,9 +78,9 @@ Tapez le mot de passe de votre compte, puis **Entrée**.
 </details>
 
 <details>
-<summary>Raspberry Pi OS, Debian 12 ou PC sans bureau : le poste en terminal</summary>
+<summary>Raspberry Pi OS ou PC sans bureau : le poste en terminal</summary>
 
-L'application avec fenêtre demande Linux Mint 22, Ubuntu 24.04 ou plus récent. Ailleurs, utilisez le programme en terminal.
+L'application avec fenêtre demande Ubuntu 22.04, Linux Mint 21, Debian 12 ou plus récent, avec son bureau. Ailleurs, utilisez le programme en terminal.
 
 ### Prérequis
 

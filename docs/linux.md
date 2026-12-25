@@ -38,17 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid
 curl -fsSL https://raw.githubusercontent.com/remichapeaublanc/bivouac-dit-unraid/main/install.sh | sudo bash -s -- --update
 ```
 
-- **Disque USB** : exFAT / FAT / NTFS fonctionnent dès le branchement. Pour un disque en **ext4**, la première fois uniquement, sur un PC avec bureau :
-
-```bash
-sudo chown $(id -u):$(id -g) /media/$USER/NOM-DU-DISQUE
-```
-
-  Sur une machine sans bureau :
-
-```bash
-sudo chown 65532:100 /mnt/disks/NOM-DU-DISQUE
-```
+- **Disque USB** : exFAT / FAT / NTFS fonctionnent dès le branchement. Pour un disque en **ext4** branché après l'installation, relancez la [commande d'installation](#1-installer-1-commande-guidée), choisissez **Reconfigurer l'installation**, puis répondez oui à **L'ouvrir ?** (vos fichiers ne sont pas touchés).
 
 - **PC avec bureau, après un redémarrage** : ouvrez votre session, vos disques USB reviennent à ce moment-là.
 

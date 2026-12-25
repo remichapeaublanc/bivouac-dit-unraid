@@ -5,7 +5,8 @@
 
 ACTION!="add", GOTO="bivouac_fin"
 SUBSYSTEM!="block", GOTO="bivouac_fin"
-ENV{ID_BUS}!="usb", GOTO="bivouac_fin"
+# Un boîtier USB-SATA se dit souvent « ata » : il porte alors le pilote USB (ID_USB_DRIVER). Même critère dans install.sh.
+ENV{ID_BUS}!="usb", ENV{ID_USB_DRIVER}=="", GOTO="bivouac_fin"
 ENV{ID_FS_USAGE}!="filesystem", GOTO="bivouac_fin"
 
 # Disque du système (un Pi peut démarrer sur un SSD USB) : jamais monté ici.
@@ -14,7 +15,7 @@ ENV{ID_PART_ENTRY_TYPE}=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b|4f68bce3-e8cd-4db
 # Déjà monté ailleurs (système, fstab) : on n'y touche pas.
 PROGRAM=="/usr/bin/findmnt -rn -S $devnode", GOTO="bivouac_fin"
 
-# Nom du dossier : l'étiquette (elle doit commencer par une lettre ou un chiffre), sinon l'UUID.
+# Nom du dossier : l'étiquette (elle doit commencer par une lettre ou un chiffre), sinon l'UUID ; voir aussi la dernière ligne.
 ENV{ID_FS_LABEL}=="[A-Za-z0-9]*", ENV{SYSTEMD_MOUNT_WHERE}="/mnt/disks/$env{ID_FS_LABEL}"
 ENV{SYSTEMD_MOUNT_WHERE}=="", ENV{ID_FS_UUID}=="[A-Za-z0-9]*", ENV{SYSTEMD_MOUNT_WHERE}="/mnt/disks/$env{ID_FS_UUID}"
 ENV{SYSTEMD_MOUNT_WHERE}=="", GOTO="bivouac_fin"
@@ -28,6 +29,8 @@ ENV{UDISKS_IGNORE}="1"
 
 # LazyUnmount : disque arraché pendant qu'un fichier est ouvert dans le conteneur, le montage disparaît quand même (sinon il reste bloqué
 # et le rebranchement ne remonte rien). Le conteneur qui tenait le fichier reçoit des erreurs d'écriture, comme il se doit.
-RUN{program}+="/usr/bin/systemd-mount --no-block --automount=no --collect --bind-device --property=LazyUnmount=yes $devnode"
+# Emplacement déjà pris (deux disques de même étiquette) : systemd-mount refuse, ce disque est alors monté sous son UUID
+# (--discover : sans lui, un emplacement écrit fait ignorer les options ci-dessus ; sans UUID, rien n'est monté).
+RUN{program}+="/bin/sh -c '/usr/bin/systemd-mount --no-block --automount=no --collect --bind-device --property=LazyUnmount=yes $devnode || { test x$env{ID_FS_UUID} != x && /usr/bin/systemd-mount --discover --no-block --automount=no --collect --bind-device --property=LazyUnmount=yes $devnode /mnt/disks/$env{ID_FS_UUID}; }'"
 
 LABEL="bivouac_fin"

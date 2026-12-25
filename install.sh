@@ -67,18 +67,20 @@ apt_install_retry() {
     || true
 }
 
+# Sans clavier, personne ne répond. (-r /dev/tty est vrai même sans terminal.)
+has_keyboard() { (: </dev/tty) 2>/dev/null; }
+
 # ask <question> [secret] : un second argument = saisie sans écho (mot de passe), suivie d'un saut de ligne.
+# Sans clavier : réponse vide (chaque question prend sa valeur par défaut), rien n'est lu (« curl | bash » : c'est le script).
 ask() {
   local prompt="$1" secret="${2:-}" reply=""
-  if [ -r /dev/tty ]; then
-    printf "%s" "$prompt" >/dev/tty
-    IFS= read -r${secret:+s} reply </dev/tty || true
-    [ -z "$secret" ] || printf "\n" >/dev/tty
-  else
-    printf "%s" "$prompt"
-    IFS= read -r${secret:+s} reply || true
-    [ -z "$secret" ] || printf "\n"
+  if ! has_keyboard; then
+    printf "%s\n" "$prompt" >&2
+    return 0
   fi
+  printf "%s" "$prompt" >/dev/tty
+  IFS= read -r${secret:+s} reply </dev/tty || true
+  [ -z "$secret" ] || printf "\n" >/dev/tty
   printf "%s" "$reply"
 }
 
@@ -115,7 +117,8 @@ if [ "${BIVOUAC_SOURCE_ONLY:-}" != "1" ] && [ "${EUID:-$(id -u)}" -ne 0 ]; then
 fi
 
 # Déterminer le dossier d'installation (celui de l'utilisateur qui a appelé sudo)
-TARGET_USER="${SUDO_USER:-root}"
+# Root obtenu par « su » (sans SUDO_USER) : logname rend le compte de la session. Une vraie session root reste root.
+TARGET_USER="${SUDO_USER:-$(logname 2>/dev/null || echo root)}"
 if [ "$TARGET_USER" != "root" ]; then
   TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6 || true)"
   TARGET_GROUP="$(id -gn "$TARGET_USER" 2>/dev/null || echo "$TARGET_USER")"
@@ -124,10 +127,13 @@ else
   TARGET_GROUP="root"
 fi
 
-if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ]; then
+# Une installation déjà faite dans /opt (session root, ou « su » avant la recherche du compte) y reste.
+OPT_DIR="${BIVOUAC_OPT_DIR:-/opt/bivouac-dit}"
+if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ] \
+  && { [ -f "${TARGET_HOME}/bivouac/docker-compose.yml" ] || [ ! -f "${OPT_DIR}/docker-compose.yml" ]; }; then
   INSTALL_DIR="${BIVOUAC_DIR:-${TARGET_HOME}/bivouac}"
 else
-  INSTALL_DIR="${BIVOUAC_DIR:-/opt/bivouac-dit}"
+  INSTALL_DIR="${BIVOUAC_DIR:-$OPT_DIR}"
 fi
 
 MODE="install"
@@ -294,6 +300,12 @@ is_forbidden_path() {
   return 1
 }
 
+# Le dossier des rushes de l'installation déjà là (ligne « :/main » du Compose), proposé quand on reconfigure.
+compose_rushes_path() {
+  [ -f "$1" ] || return 0
+  sed -nE 's/^[[:space:]]*- "?([^"]+):\/main"?[[:space:]]*$/\1/p' "$1" | head -n 1
+}
+
 # --- Disques non USB acceptés (D-9.88) -----------------------------------------
 is_block_dev() { [ -b "$1" ]; } # (l'essai remplace cette fonction)
 # Les UUID acceptés sont écrits dans la règle installée, une ligne chacun, avant le test ID_BUS.
@@ -348,6 +360,22 @@ system_disks() {
 
 udev_prop() { printf '%s\n' "$1" | awk -F= -v k="$2" '$1==k{print $2; exit}'; }
 
+# Disque USB d'après ses propriétés udev ; un boîtier USB-SATA se dit souvent « ata » et porte ID_USB_DRIVER. Même critère que la règle.
+is_usb_disk() { [ "$(udev_prop "$1" ID_BUS)" = "usb" ] || [ -n "$(udev_prop "$1" ID_USB_DRIVER)" ]; }
+
+# Le dossier est-il sur un disque branché en USB ? C'est le disque qui est regardé, pas le nom du chemin.
+on_usb_disk() {
+  local src dev
+  src="$(findmnt -rn -o SOURCE -T "$1" 2>/dev/null | head -n 1 || true)"
+  [ -n "$src" ] || return 1
+  while read -r dev; do
+    if is_usb_disk "$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"; then
+      return 0
+    fi
+  done < <(disks_of "${src%%\[*}")
+  return 1
+}
+
 # Partitions système (EFI, démarrage), exclues comme dans 99-bivouac-disques.rules
 is_system_part() {
   case "$1" in rootfs|bootfs|system-boot|writable|cloudimg-rootfs|EFI|ESP) return 0 ;; esac
@@ -359,16 +387,15 @@ is_system_part() {
 # Jamais : disque du système, partition montée, membre RAID/LVM/chiffré, swap, EFI, étiquettes système, 0 octet, optique, loop/zram/ram.
 list_other_partitions() {
   command -v lsblk >/dev/null 2>&1 && command -v udevadm >/dev/null 2>&1 && command -v findmnt >/dev/null 2>&1 || return 0
-  local sysdisks dev props bus usage label parttype uuid fstype bytes parent known
+  local sysdisks dev props usage label parttype uuid fstype bytes parent known
   sysdisks="$(system_disks)" || return 0
   known=" $(accepted_uuids | tr '\n' ' ') "
   while IFS= read -r dev; do
     is_block_dev "$dev" || continue
     case "${dev##*/}" in loop*|zram*|ram*|sr*|fd*|nbd*|md*|dm-*) continue ;; esac
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
-    bus="$(udev_prop "$props" ID_BUS)"
     usage="$(udev_prop "$props" ID_FS_USAGE)"
-    [ "$bus" != "usb" ] && [ "$usage" = "filesystem" ] && [ -z "$(udev_prop "$props" ID_CDROM)" ] || continue
+    ! is_usb_disk "$props" && [ "$usage" = "filesystem" ] && [ -z "$(udev_prop "$props" ID_CDROM)" ] || continue
     fstype="$(udev_prop "$props" ID_FS_TYPE)"
     case "$fstype" in ''|linux_raid_member|LVM2_member|crypto_LUKS|zfs_member|swap|swsuspend|isw_raid_member|ddf_raid_member|bcache) continue ;; esac
     label="$(udev_prop "$props" ID_FS_LABEL)"
@@ -428,15 +455,14 @@ build_udev_rule() {
 # Affiche une ligne par partition USB : dev|uuid|label|fstype|size|mountpoint
 list_usb_partitions() {
   command -v lsblk >/dev/null 2>&1 && command -v udevadm >/dev/null 2>&1 || return 0
-  local dev props bus usage label parttype uuid fstype size mp extra
+  local dev props usage label parttype uuid fstype size mp extra
   extra="${BIVOUAC_EXTRA_UUIDS:-} $(accepted_uuids)"
   while IFS= read -r dev; do
     is_block_dev "$dev" && [ "$dev" != "$KEY_DEV" ] || continue
     props="$(udevadm info --query=property --name="$dev" 2>/dev/null || true)"
     [ "$(udev_prop "$props" ID_FS_USAGE)" = "filesystem" ] || continue
-    bus="$(udev_prop "$props" ID_BUS)"
     uuid="$(udev_prop "$props" ID_FS_UUID)"
-    if [ "$bus" != "usb" ]; then
+    if ! is_usb_disk "$props"; then
       # Disque non USB accepté à l'installation (D-9.88) : reconnu par son UUID seulement.
       [ -n "$uuid" ] && [[ " ${extra} " == *" ${uuid} "* ]] || continue
     fi
@@ -453,14 +479,14 @@ list_usb_partitions() {
 }
 
 # --- Attente d'un disque (Linux le vérifie avant de le monter : 11 s pour 8 To) ----
-# wait_for_disk <périphérique> <nom> <dossier attendu> : 0 dès que le disque y est monté, 1 après 30 secondes.
+# wait_for_disk <périphérique> <nom> <dossier attendu> [muet] : 0 dès que le disque y est monté, 1 après 30 secondes.
 wait_for_disk() {
   local dev="$1" name="$2" dir="$3" mp="" try
   printf "  Vérification du disque %s…\n" "$name"
   for try in {1..30}; do
     mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
     if [[ "$mp" == "$dir"/* ]]; then
-      ok "${name} est maintenant prêt pour Bivouac."
+      [ "${4:-}" = "muet" ] || ok "${name} est maintenant prêt pour Bivouac."
       return 0
     fi
     # PC avec bureau : si le bureau ne l'a pas encore rangé, on le lui demande au nom de l'utilisateur.
@@ -471,6 +497,57 @@ wait_for_disk() {
   done
   warn "Débranchez ${name} 3 secondes puis rebranchez-le."
   return 1
+}
+
+# --- Disques ext4 fermés au serveur (défaut 150) ------------------------------
+# Sans clavier : rien n'est ouvert.
+# Essai réel avec le compte du serveur.
+server_can_write() {
+  setpriv --reuid="$RUN_UID" --regid="$RUN_GID" --clear-groups sh -c 'test -w "$1" && test -x "$1"' sh "$1" 2>/dev/null
+}
+
+# Seule la racine change, jamais son contenu. Une racine qui appartient à quelqu'un le reste à lui : le serveur passe
+# par le groupe.
+open_disk_root() {
+  if [ "$(stat -c %u "$1")" = "0" ]; then
+    chown "${RUN_UID}:${RUN_GID}" "$1"
+    chmod u+rwx "$1"
+  else
+    chgrp "$RUN_GID" "$1"
+    chmod g+rwx "$1"
+  fi
+}
+
+# Une question par disque ext4 du dossier des disques que le serveur ne peut pas écrire. Jamais le disque du système,
+# un disque qui porte un système ou un disque en lecture seule.
+offer_closed_disks() {
+  local dev uuid label fstype mp name parent sysdisks bytes what
+  sysdisks="$(system_disks)" || return 0
+  while IFS='|' read -r -u 3 dev uuid label fstype _ mp; do
+    [ "$fstype" = "ext4" ] || continue
+    parent="$(lsblk -dnro PKNAME "$dev" 2>/dev/null | head -n 1 || true)"
+    [ -n "$parent" ] && parent="/dev/${parent}" || parent="$dev"
+    case $'\n'"$sysdisks"$'\n' in *$'\n'"$parent"$'\n'*) continue ;; esac
+    name="${label:-${uuid:-$dev}}"
+    if [ -z "$mp" ]; then
+      wait_for_disk "$dev" "$name" "$DISKS_DIR" muet || continue
+      mp="$(findmnt -rn -o TARGET -S "$dev" 2>/dev/null | head -n 1 || true)"
+    fi
+    [[ "$mp" == "$DISKS_DIR"/* ]] || continue
+    mp="$(printf '%b' "$mp")"
+    if [ -d "${mp}/etc" ] && [ -d "${mp}/usr" ]; then continue; fi
+    case ",$(findmnt -rn -o OPTIONS -T "$mp" 2>/dev/null | head -n 1 || true)," in *,ro,*) continue ;; esac
+    server_can_write "$mp" && continue
+    bytes="$(lsblk -bdnro SIZE "$dev" 2>/dev/null | head -n 1 || true)"
+    what="${name} ($(human_size "${bytes:-0}"), ext4) n'est pas encore ouvert à Bivouac."
+    if ! has_keyboard; then
+      warn "$what"
+    elif ask_yes_no "${what} L'ouvrir ?" "O"; then
+      open_disk_root "$mp"
+      ok "${name} est maintenant prêt pour Bivouac."
+    fi
+  done 3< <(list_usb_partitions)
+  return 0
 }
 
 # --- Retrait de la règle udev : les disques de /mnt/disks sont démontés et rendus ---
@@ -1135,7 +1212,6 @@ print_final_message() {
       printf "  2. Dans l'assistant, nommez le projet, choisissez le fuseau horaire, cochez Rushes, puis Créer.\n"
     else
       printf "  2. Branchez votre disque USB puis choisissez-le dans l'assistant.\n"
-      printf "     (Si le disque est formaté en ext4 : sudo chown %s:%s %s/NOM-DU-DISQUE)\n" "$RUN_UID" "$RUN_GID" "$DISKS_DIR"
       if [ "$DESKTOP_DISKS" = "yes" ]; then
         printf "     Après un redémarrage, ouvrez votre session : vos disques USB reviennent à ce moment-là.\n"
       fi
@@ -1164,7 +1240,7 @@ do_install() {
     choice="${choice:-1}"
     case "$choice" in
       1) do_update; exit 0 ;;
-      2) server_is_configured && reconfigure="oui" ;;
+      2) reconfigure="oui" ;;
       3) add_shares_to_existing; exit 0 ;;
       4) do_uninstall; exit 0 ;;
       *) printf "Annulé.\n"; exit 0 ;;
@@ -1181,16 +1257,26 @@ do_install() {
   local rushes_path=""
   local enable_usb="no"
   local added="non"
+  local old_rushes had_disks="non"
+  old_rushes="$(compose_rushes_path "${INSTALL_DIR}/docker-compose.yml")"
+  ! grep -qs ':/disks:rslave"\{0,1\}$' "${INSTALL_DIR}/docker-compose.yml" || had_disks="oui"
 
   case "$storage_choice" in
     2)
       enable_usb="yes"
-      added="oui"
+      rushes_path="$old_rushes" # la ligne de l'ancien dossier reste : rien n'est retiré sans le dire
       ok "Vous choisirez votre disque USB directement dans l'assistant web au premier démarrage."
       ;;
     *)
+      local hint="(ex. /mnt/disque/rushes)"
+      [ -z "$old_rushes" ] || hint="[${old_rushes}]"
+      local refused=""
       while true; do
-        rushes_path="$(ask "Chemin complet du dossier des rushes (ex. /mnt/disque/rushes) : ")"
+        # Une réponse refusée et personne pour en donner une autre : on s'arrête, le refus est déjà écrit.
+        [ -z "$refused" ] || has_keyboard || exit 1
+        refused="oui"
+        rushes_path="$(ask "Chemin complet du dossier des rushes ${hint} : ")"
+        rushes_path="${rushes_path:-$old_rushes}"
         rushes_path="${rushes_path%/}"
         if [[ "$rushes_path" != /* ]]; then
           err "Le chemin doit commencer par / (exemple : /mnt/disque/rushes)."
@@ -1213,12 +1299,18 @@ do_install() {
           avail="$(df -h "$probe" 2>/dev/null | awk 'NR==2 {print $4}' || echo "?")"
           warn "Attention : ${rushes_path} se trouve sur le disque système / la carte SD (espace libre : ${avail})."
           warn "Un tournage remplit très vite le disque système."
-          if ! ask_yes_no "Voulez-vous vraiment utiliser ce dossier malgré tout ?" "N"; then
+          if [ "$rushes_path" != "$old_rushes" ] && ! ask_yes_no "Voulez-vous vraiment utiliser ce dossier malgré tout ?" "N"; then
             continue
           fi
         fi
 
-        if [ -d "$rushes_path" ] && [ -n "$(ls -A "$rushes_path" 2>/dev/null || true)" ]; then
+        # Le dossier déjà en service, gardé par Entrée, n'est pas redemandé.
+        if [ "$rushes_path" != "$old_rushes" ] && on_usb_disk "$probe" && ! ask_yes_no "Ce dossier est sur un disque USB. L'utiliser quand même ?" "N"; then
+          continue
+        fi
+
+        # Le dossier déjà choisi contient des rushes, c'est normal : pas de question.
+        if [ "$rushes_path" != "$old_rushes" ] && [ -d "$rushes_path" ] && [ -n "$(ls -A "$rushes_path" 2>/dev/null || true)" ]; then
           warn "Le dossier ${rushes_path} contient déjà des fichiers. Il est recommandé d'utiliser un dossier vide."
           if ! ask_yes_no "Continuer quand même avec ${rushes_path} ?" "N"; then
             continue
@@ -1229,7 +1321,7 @@ do_install() {
         # PC avec bureau : le compte du dossier change plus bas, une fois l'ancien serveur arrêté.
         [ "$DESKTOP_DISKS" = "yes" ] || chown "${RUN_UID}:${RUN_GID}" "$rushes_path"
         ok "Dossier prêt et autorisé pour Bivouac-DIT : ${rushes_path}"
-        added="oui"
+        [ "$rushes_path" = "$old_rushes" ] || added="oui"
         break
       done
 
@@ -1248,7 +1340,7 @@ do_install() {
       docker stop -t 40 bivouac-dit >/dev/null
       docker rm bivouac-dit >/dev/null
     fi
-    if [ -n "$rushes_path" ]; then
+    if [ -d "$rushes_path" ]; then
       give_to_user "$rushes_path"
       chown "${RUN_UID}:${RUN_GID}" "$rushes_path"
     fi
@@ -1261,12 +1353,23 @@ do_install() {
     fi
   fi
 
+  # Disques USB choisis : « ajouté » seulement s'ils n'étaient pas déjà donnés au serveur, ou si un disque vient d'être accepté.
+  if [ "$storage_choice" = "2" ] && [ "$mount_disks_in_compose" = "yes" ] && { [ "$had_disks" = "non" ] || [ -n "$NEW_UUIDS" ]; }; then
+    added="oui"
+  fi
+  [ "$mount_disks_in_compose" != "yes" ] || offer_closed_disks
+
   # 2 bis. Partages réseau (NAS, autre ordinateur)
   local shares_before
   shares_before="$(shares_count)"
   if ask_yes_no "Ajouter un partage réseau comme stockage ?" "N"; then
     add_network_shares_loop
     [ "$(shares_count)" -gt "$shares_before" ] && added="oui"
+  fi
+
+  if [ -z "$rushes_path" ] && [ "$mount_disks_in_compose" != "yes" ] && ! shares_table_has_lines; then
+    err "Installation arrêtée : cette machine ne sait pas brancher les disques USB, et aucun dossier ni partage n'a été choisi pour les rushes."
+    exit 1
   fi
 
   # 3. Génération du docker-compose.yml
@@ -1337,6 +1440,8 @@ EOF
   info "Attente du serveur (60 secondes au plus)..."
   local ready="non" ip
   if wait_server_ready; then ready="oui"; fi
+  # Jugé une fois le serveur relancé : arrêté avant la reconfiguration, il ne pouvait pas répondre.
+  if [ "$reconfigure" = "oui" ] && ! server_is_configured; then reconfigure="non"; fi
   ip="$(detect_ip)"
 
   printf "\n============================================================\n"
@@ -1347,7 +1452,9 @@ EOF
   fi
   printf "============================================================\n\n"
   if [ "$ready" = "oui" ]; then
-    print_final_message "$reconfigure" "$ip" "$rushes_path" "$added"
+    local shown="$rushes_path"
+    [ "$storage_choice" != "2" ] || [ "$mount_disks_in_compose" != "yes" ] || shown=""
+    print_final_message "$reconfigure" "$ip" "$shown" "$added"
     if [ "$mount_disks_in_compose" = "yes" ]; then
       printf "\nTout le dossier des disques est accessible à Bivouac-DIT.\n"
     fi

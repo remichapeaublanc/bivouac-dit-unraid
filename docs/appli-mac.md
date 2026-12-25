@@ -24,6 +24,8 @@ Sur ce Mac, ouvrez la page web du serveur, puis **Réglages › Postes** et, sou
 2. Cliquez votre serveur dans **Serveurs trouvés sur le réseau**.
 3. Tapez le **Code** (DIT ou administrateur) et le **Nom du poste**, puis cliquez **Ajouter ce poste**. Sans code, le poste apparaît **En attente** : cliquez **Accepter** dans **Réglages › Postes**.
 
+L'appli s'ouvre ensuite toute seule au démarrage de l'ordinateur, en icône. Pour l'éviter, dans **Réglages** de l'appli, décochez **Ouvrir au démarrage de l'ordinateur**.
+
 Si le système demande l'accès au réseau local, cliquez **Autoriser**.
 
 ## Premier démarrage et résultat visible
